@@ -1,8 +1,15 @@
 package com.lamontlabs.spark.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
+import com.lamontlabs.spark.design.SparkHeading
+import com.lamontlabs.spark.design.sparkBackdrop
+import kotlinx.coroutines.CancellationException
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,9 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lamontlabs.spark.data.ReflectionRepository
-import com.lamontlabs.spark.design.SparkGlassSurface
 import com.lamontlabs.spark.design.SparkPalette
-import androidx.compose.ui.text.font.FontWeight
 import com.lamontlabs.spark.prompts.PromptLibrary
 import com.lamontlabs.spark.media.PrivatePhotoStore
 import java.time.LocalDate
@@ -55,11 +60,31 @@ fun ReflectionEditor(
     var selectedPhoto by rememberSaveable(kind) { mutableStateOf<String?>(null) }
     var body by rememberSaveable(kind) { mutableStateOf("") }
     var mood by rememberSaveable(kind) { mutableStateOf<String?>(null) }
-    var saving by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val requestBack: () -> Unit = {
+        if(!saving && !importing) {
+            if(body.isNotBlank() || mood != null || selectedPhoto != null) confirmDiscard = true
+            else onCancel()
+        }
+    }
+    BackHandler(onBack = requestBack)
+    if(confirmDiscard) AlertDialog(
+        onDismissRequest = { confirmDiscard = false },
+        title = { Text("Discard this reflection?") },
+        text = { Text("It hasn’t been saved to your journal.") },
+        confirmButton = { TextButton(onClick = {
+            selectedPhoto?.let { photoStore.delete(it) }
+            onCancel()
+        }) { Text("Discard") } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep writing") } }
+    )
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
+            importing = true
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {
                     val imported = photoStore.importPhoto(uri)
@@ -68,10 +93,14 @@ fun ReflectionEditor(
                         selectedPhoto = imported
                         error = null
                     }
+                } catch (exception: CancellationException) {
+                    throw exception
                 } catch (exception: Exception) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                         error = "Could not attach this photo. Choose a smaller image (15 MB maximum)."
                     }
+                } finally {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.Main) { importing = false }
                 }
             }
         }
@@ -79,24 +108,11 @@ fun ReflectionEditor(
     val prompt = PromptLibrary.daily(kind, LocalDate.now())
     val label = if (kind == "GRATITUDE") "Gratitude" else "Daily Win"
     Column(
-        modifier = Modifier.fillMaxSize().background(SparkPalette.Void).imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier.fillMaxSize().sparkBackdrop().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("YOUR MOMENT  /  $label", style = MaterialTheme.typography.labelMedium, color = SparkPalette.Cyan)
-        Text(if (kind == "GRATITUDE") "Keep the good." else "Celebrate your progress.", style = MaterialTheme.typography.headlineLarge, color = SparkPalette.Ice, fontWeight = FontWeight.SemiBold)
-        Text(
-            if (kind == "GRATITUDE") "What are you grateful for today?"
-            else "What did you accomplish, big or small?",
-            style = MaterialTheme.typography.bodyLarge
-        )
-        if (prompt != null) {
-            SparkGlassSurface(modifier = Modifier.fillMaxWidth(), prominent = true) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("A GENTLE STARTING POINT", style = MaterialTheme.typography.labelSmall, color = SparkPalette.Cyan)
-                    Text(prompt.text, style = MaterialTheme.typography.bodyLarge, color = SparkPalette.Ice)
-                }
-            }
-        }
+        SparkHeading(label.uppercase(), if (kind == "GRATITUDE") "Keep the good." else "Celebrate a win.",
+            prompt?.text ?: if (kind == "GRATITUDE") "What are you grateful for today?" else "What did you accomplish, big or small?")
         OutlinedTextField(
             value = body,
             onValueChange = { body = it; error = null },
@@ -104,7 +120,7 @@ fun ReflectionEditor(
             minLines = 4,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth(),
-            enabled = !saving
+            enabled = !saving && !importing
         )
         Text("How did this moment feel? (optional)", style = MaterialTheme.typography.labelLarge)
         Row(
@@ -117,16 +133,16 @@ fun ReflectionEditor(
                     onClick = { mood = if (mood == option) null else option },
                     label = { Text(option) },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = SparkPalette.Cyan, selectedLabelColor = SparkPalette.Void, labelColor = SparkPalette.MutedBlue),
-                    enabled = !saving
+                    enabled = !saving && !importing
                 )
             }
         }
-        OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !saving) {
-            Text(if (selectedPhoto == null) "Attach a photo (optional)" else "Replace attached photo")
+        OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !saving && !importing) {
+            Text(if (importing) "Attaching photo…" else if (selectedPhoto == null) "Attach a photo (optional)" else "Replace attached photo")
         }
         if (selectedPhoto != null) {
             Text("✓ Photo attached privately", style = MaterialTheme.typography.bodySmall, color = SparkPalette.Cyan)
-            OutlinedButton(onClick = { selectedPhoto?.let { photoStore.delete(it) }; selectedPhoto = null }, enabled = !saving) {
+            OutlinedButton(onClick = { selectedPhoto?.let { photoStore.delete(it) }; selectedPhoto = null }, enabled = !saving && !importing) {
                 Text("Remove photo")
             }
         }
@@ -143,6 +159,8 @@ fun ReflectionEditor(
                         try {
                             repository.create(kind, body, LocalDate.now(), mood = mood, photoId = selectedPhoto, promptId = prompt?.id)
                             onSaved()
+                        } catch (exception: CancellationException) {
+                            throw exception
                         } catch (exception: Exception) {
                             error = "Could not save. Your text is still here; please retry."
                         } finally {
@@ -151,12 +169,12 @@ fun ReflectionEditor(
                     }
                 }
             },
-            enabled = !saving,
+            enabled = !saving && !importing,
             modifier = Modifier.fillMaxWidth()
         ) { if (saving) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save reflection") }
         OutlinedButton(
-            onClick = onCancel,
-            enabled = !saving,
+            onClick = requestBack,
+            enabled = !saving && !importing,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Back") }
         Text(

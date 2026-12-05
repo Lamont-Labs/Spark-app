@@ -1,6 +1,8 @@
 package com.lamontlabs.spark.privacy
 
 import android.Manifest
+import com.lamontlabs.spark.design.SparkHeading
+import com.lamontlabs.spark.design.sparkBackdrop
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,18 +16,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.lamontlabs.spark.data.ReflectionRepository
 import com.lamontlabs.spark.data.SparkDatabase
 import com.lamontlabs.spark.portability.ReflectionBackup
 import com.lamontlabs.spark.portability.PhotoArchive
+import com.lamontlabs.spark.portability.readBackup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.foundation.background
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.lamontlabs.spark.design.SparkPalette
 import com.lamontlabs.spark.design.SparkGlassSurface
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,11 +86,9 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
             busy = true
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                        input.readNBytes(5_000_001)
-                    } ?: error("Unable to open backup")
-                    require(bytes.size <= 5_000_000) { "Backup exceeds 5 MB" }
-                    backup.importJson(bytes.toString(Charsets.UTF_8))
+                    val text = context.contentResolver.openInputStream(uri)?.use { it.readBackup() }
+                        ?: error("Unable to open backup")
+                    backup.importJson(text)
                 }
                 message = "Imported ${result.imported} reflections; skipped ${result.skippedExisting} existing entries."
             } catch (exception: Exception) { message = "Import failed: ${exception.message}" }
@@ -124,12 +122,10 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
         }
     }
     Column(
-        modifier = modifier.fillMaxSize().background(SparkPalette.Void).verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = modifier.fillMaxSize().sparkBackdrop().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("YOUR SPACE  /  PRIVACY", style = MaterialTheme.typography.labelMedium, color = SparkPalette.Cyan)
-        Text("Your data. Your choices.", style = MaterialTheme.typography.headlineLarge, color = SparkPalette.Ice, fontWeight = FontWeight.SemiBold)
-        Text("Your reflections are saved in Spark's private app storage on this device.", style = MaterialTheme.typography.bodyLarge)
+        SparkHeading("PRIVACY", "Your data. Your choices.", "Reflections are saved in Spark’s private storage on this device.")
         SparkGlassSurface(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -172,7 +168,7 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
                 }
             })
         }
-        Text("Choose a preferred time. Reminders stay local, never include journal text, and may arrive approximately.",
+        Text("Choose a preferred time. Reminders stay local, never include journal text, and may arrive around that time.",
             style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
         Row(modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {

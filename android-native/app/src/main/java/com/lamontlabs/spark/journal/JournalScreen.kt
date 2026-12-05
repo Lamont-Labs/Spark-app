@@ -1,13 +1,21 @@
 package com.lamontlabs.spark.journal
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.background
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.lamontlabs.spark.design.SparkHeading
+import com.lamontlabs.spark.design.sparkBackdrop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.Brush
 import com.lamontlabs.spark.design.SparkPalette
 import com.lamontlabs.spark.design.SparkGlassSurface
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,10 +34,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -60,27 +65,38 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
     val stream = remember(repository) { repository.observeAll() }
     val reflections by stream.collectAsState(initial = emptyList())
     val dateFormat = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d") }
-    val grouped = remember(reflections) { reflections.groupBy { it.reflectionDate }.toSortedMap(compareByDescending { it }) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("ALL") }
+    val matching = remember(reflections, search, filter) {
+        matchReflections(reflections, search, filter)
+    }
+    val grouped = remember(matching) { matching.groupBy { it.reflectionDate }.toSortedMap(compareByDescending { it }) }
     var expandedDate by rememberSaveable { mutableStateOf<String?>(null) }
-    val activeDate = expandedDate ?: grouped.keys.firstOrNull()
+    val activeDate = if(search.isNotBlank()) null else expandedDate ?: grouped.keys.firstOrNull()
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(SparkPalette.Void),
+        modifier = modifier.fillMaxSize().sparkBackdrop(),
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("YOUR STORY  /  JOURNAL", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary, letterSpacing = 1.6.sp)
-                Text("The good you've kept.", style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.SemiBold, color = SparkPalette.Ice)
-                Text("Little moments become something meaningful over time.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (reflections.isNotEmpty()) {
-                    Text("${reflections.size} moments saved", style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary)
+            SparkHeading("YOUR JOURNAL", "The good you’ve kept.", "A private record of gratitude and small wins.")
+        }
+        if (reflections.isNotEmpty()) {
+            item {
+                OutlinedTextField(search, { search = it }, singleLine = true, label = { Text("Search reflections") },
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                    trailingIcon = { if(search.isNotEmpty()) TextButton(onClick = { search = "" }) { Text("Clear") } })
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("ALL" to "All", "GRATITUDE" to "Gratitude", "WIN" to "Wins").forEach { (key, label) ->
+                        FilterChip(selected = filter == key, onClick = { filter = key; expandedDate = null },
+                            label = { Text(label) })
+                    }
                 }
+            }
+            if (matching.isEmpty()) item {
+                Text("No reflections match. Try another search or filter.", color = SparkPalette.MutedBlue,
+                    style = MaterialTheme.typography.bodyLarge)
             }
         }
         if (reflections.isEmpty()) {
@@ -100,9 +116,9 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                 val readable = remember(date) {
                     runCatching { LocalDate.parse(date).format(dateFormat) }.getOrDefault(date)
                 }
-                val expanded = activeDate == date
+                val expanded = search.isNotBlank() || activeDate == date
                 SparkGlassSurface(modifier = Modifier.fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse $readable" else "Expand $readable") {
+                    .clickable(enabled = search.isBlank(), role = Role.Button, onClickLabel = if (expanded) "Collapse $readable" else "Expand $readable") {
                         expandedDate = if (expanded) "" else date
                     }) {
                     Row(modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -119,7 +135,7 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                     }
                 }
             }
-            if (activeDate == date) {
+            if (search.isNotBlank() || activeDate == date) {
             items(entries, key = { it.id }) { reflection ->
                 val gratitude = reflection.kind == "GRATITUDE"
                 val accent = if (gratitude) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
@@ -141,20 +157,20 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                                 color = MaterialTheme.colorScheme.onSurface, lineHeight = 25.sp)
                         }
                         reflection.photoId?.let { id ->
-                            val photo = photoStore.fileFor(id)
-                            val bitmap = remember(id) {
-                                photo?.let { file ->
-                                    BitmapFactory.Options().run {
-                                        inSampleSize = 4
-                                        BitmapFactory.decodeFile(file.absolutePath, this)
+                            val preview by produceState<Pair<Boolean,Bitmap?>>(false to null, id, photoStore) {
+                                value = true to withContext(Dispatchers.IO) {
+                                    photoStore.fileFor(id)?.let { file ->
+                                        BitmapFactory.decodeFile(file.absolutePath,
+                                            BitmapFactory.Options().apply { inSampleSize = 4 })
                                     }
                                 }
                             }
+                            val bitmap = preview.second
                             if (bitmap != null) {
                                 Image(bitmap.asImageBitmap(), contentDescription = "Attached reflection photo",
-                                    modifier = Modifier.fillMaxWidth().height(190.dp),
+                                    modifier = Modifier.fillMaxWidth().height(162.dp),
                                     contentScale = ContentScale.Crop)
-                            } else {
+                            } else if(preview.first) {
                                 Text("Attached photo unavailable", style = MaterialTheme.typography.bodySmall)
                             }
                         }

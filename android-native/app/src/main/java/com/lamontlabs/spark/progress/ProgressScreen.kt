@@ -1,7 +1,14 @@
 package com.lamontlabs.spark.progress
 
-import androidx.compose.foundation.background
+import com.lamontlabs.spark.design.SparkHeading
+import com.lamontlabs.spark.design.sparkBackdrop
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import java.time.format.DateTimeFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,21 +37,16 @@ import java.time.LocalDate
 fun ProgressScreen(repository: ReflectionRepository, modifier: Modifier = Modifier, onPrivacy: () -> Unit = {}) {
     val flow = remember(repository) { repository.observeAll() }
     val reflections by flow.collectAsState(initial = emptyList())
-    val progress = ProgressCalculator.calculate(reflections, LocalDate.now())
+    val today = LocalDate.now()
+    val progress = remember(reflections, today) { ProgressCalculator.calculate(reflections, today) }
+    val activeDates = remember(reflections) { reflections.map { it.reflectionDate }.toSet() }
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(SparkPalette.Void),
+        modifier = modifier.fillMaxSize().sparkBackdrop(),
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("YOUR SPACE  /  PROGRESS", style = MaterialTheme.typography.labelMedium,
-                    color = SparkPalette.Cyan, letterSpacing = 1.6.sp)
-                Text("Every moment counts.", style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.SemiBold, color = SparkPalette.Ice)
-                Text("Your story, at your pace.", style = MaterialTheme.typography.bodyLarge,
-                    color = SparkPalette.MutedBlue)
-            }
+            SparkHeading("YOUR SPACE", "Every moment counts.", "Your progress and preferences, on your terms.")
         }
         item {
             SparkGlassSurface(modifier = Modifier.fillMaxWidth(), prominent = true) {
@@ -54,8 +56,23 @@ fun ProgressScreen(repository: ReflectionRepository, modifier: Modifier = Modifi
                         color = SparkPalette.Cyan, letterSpacing = 1.3.sp)
                     Text("${progress.totalReflections}", style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.Bold, color = SparkPalette.Ice)
-                    Text("Small moments make a meaningful collection.",
-                        style = MaterialTheme.typography.bodyMedium, color = SparkPalette.MutedBlue)
+                    Text("The last seven days", style = MaterialTheme.typography.bodyMedium, color = SparkPalette.MutedBlue)
+                    val format = remember { DateTimeFormatter.ofPattern("EEE, MMM d") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (6L downTo 0L).forEach { offset ->
+                            val day = today.minusDays(offset)
+                            val active = day.toString() in activeDates
+                            Surface(modifier = Modifier.weight(1f).clearAndSetSemantics {
+                                    contentDescription = "${day.format(format)}: ${if(active) "reflection saved" else "no reflections"}"
+                                }, color = if(active) SparkPalette.Cyan else SparkPalette.Void,
+                                border = BorderStroke(1.dp, SparkPalette.Hairline.copy(alpha = 0.45f)),
+                                shape = RoundedCornerShape(9.dp)) {
+                                Text(day.dayOfWeek.name.take(1), Modifier.fillMaxWidth().padding(vertical = 9.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if(active) SparkPalette.Void else SparkPalette.MutedBlue)
+                            }
+                        }
+                    }
                 }
             }
         }

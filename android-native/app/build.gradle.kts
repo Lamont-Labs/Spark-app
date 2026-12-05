@@ -13,8 +13,8 @@ android {
         applicationId = "com.lamontlabs.spark.preview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 46
-        versionName = "3.0.0-preview.46"
+        versionCode = 48
+        versionName = "3.0.0-preview.48"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

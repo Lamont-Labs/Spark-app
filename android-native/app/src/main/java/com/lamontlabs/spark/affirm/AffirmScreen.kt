@@ -1,10 +1,11 @@
 package com.lamontlabs.spark.affirm
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import com.lamontlabs.spark.design.SparkBurst
+import com.lamontlabs.spark.design.SparkHeading
+import com.lamontlabs.spark.design.sparkBackdrop
 import com.lamontlabs.spark.design.SparkPalette
 import com.lamontlabs.spark.design.SparkGlassSurface
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,20 +54,21 @@ fun AffirmScreen(modifier: Modifier = Modifier) {
     val featured = affirmations[Math.floorMod(day, affirmations.size.toLong()).toInt()]
     var libraryExpanded by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(SparkPalette.Void),
+        modifier = modifier.fillMaxSize().sparkBackdrop(),
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("SPARK  /  AFFIRM", style = MaterialTheme.typography.labelMedium, color = SparkPalette.Cyan)
-            Text("Words to carry", style = MaterialTheme.typography.headlineLarge, color = SparkPalette.Ice)
-            Text("A quiet reminder for today", style = MaterialTheme.typography.bodyLarge, color = SparkPalette.MutedBlue)
+            SparkHeading("AFFIRM", "Words to carry.", "One sentence to come back to today.")
         }
         item {
             SparkGlassSurface(modifier = Modifier.fillMaxWidth(), prominent = true) {
-                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("TODAY'S AFFIRMATION", style = MaterialTheme.typography.labelMedium, color = SparkPalette.Cyan)
-                    Text(featured, style = MaterialTheme.typography.headlineSmall, color = SparkPalette.Ice)
+                Box {
+                    SparkBurst(Modifier.align(Alignment.TopEnd).offset(x = 25.dp, y = (-25).dp).size(125.dp), 0.42f)
+                    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("TODAY’S AFFIRMATION", style = MaterialTheme.typography.labelMedium, color = SparkPalette.Cyan)
+                        Text("“$featured”", style = MaterialTheme.typography.headlineSmall, color = SparkPalette.Ice)
+                    }
                 }
             }
         }
@@ -100,7 +101,7 @@ fun AffirmScreen(modifier: Modifier = Modifier) {
         }
         item {
             Text(
-                "These affirmations are included with Spark and work offline. Custom affirmations are coming later.",
+                "These affirmations are built into Spark and work offline.",
                 style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue
             )
         }

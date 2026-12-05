@@ -1,0 +1,10 @@
+<resources>
+    <color name="spark_void">#010916</color>
+    <style name="SparkLaunch" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/spark_void</item>
+        <item name="android:statusBarColor">@color/spark_void</item>
+        <item name="android:navigationBarColor">@color/spark_void</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

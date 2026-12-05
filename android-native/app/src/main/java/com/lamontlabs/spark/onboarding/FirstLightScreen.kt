@@ -1,5 +1,10 @@
 package com.lamontlabs.spark.onboarding
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.lamontlabs.spark.design.SparkBurst
+import com.lamontlabs.spark.design.SparkHeading
+import com.lamontlabs.spark.design.sparkBackdrop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,29 +14,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.graphics.Brush
 import com.lamontlabs.spark.design.SparkPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -39,7 +37,7 @@ private data class IntroPage(val eyebrow: String, val title: String, val descrip
 private val pages = listOf(
     IntroPage("WELCOME TO SPARK", "Notice the good.", "A quiet place for gratitude, your daily wins, and the words you want to carry forward."),
     IntroPage("MAKE IT YOURS", "Your pace. Your story.", "Start with gratitude, celebrate a small win, or simply read an affirmation. There is no perfect way to begin."),
-    IntroPage("YOUR FIRST SPARK", "Small moments matter.", "When you're ready, Today is where you can capture your first private reflection."),
+    IntroPage("YOUR FIRST SPARK", "Small moments matter.", "Write a private reflection now, or skip this step and come back to it on Today."),
     IntroPage("FIND YOUR RHYTHM", "Come back when it feels right.", "Gentle reminders are optional and off by default. You can choose them later in preferences."),
     IntroPage("ALL YOURS", "Your space is ready.", "Your reflections stay on this device. Take the good with you, one moment at a time.")
 )
@@ -47,8 +45,9 @@ private val pages = listOf(
 @Composable
 fun FirstLightScreen(step: Int, focus: String, onFocus: (String) -> Unit, onWrite: (String) -> Unit, remindersEnabled: Boolean, reminderHour: Int, onReminderToggle: (Boolean) -> Unit, onReminderHour: (Int) -> Unit, reminderMessage: String?, onNext: () -> Unit, onBack: () -> Unit, onSkip: () -> Unit) {
     val page = pages[step.coerceIn(0, pages.lastIndex)]
+    BackHandler(enabled = step > 0, onBack = onBack)
     Column(
-        modifier = Modifier.fillMaxSize().background(SparkPalette.Void).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
+        modifier = Modifier.fillMaxSize().sparkBackdrop().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text("SPARK  /  FIRST LIGHT", style = MaterialTheme.typography.labelMedium,
@@ -61,28 +60,12 @@ fun FirstLightScreen(step: Int, focus: String, onFocus: (String) -> Unit, onWrit
             color = SparkPalette.Cyan,
             trackColor = SparkPalette.RaisedCard
         )
-        if (step == 4) {
-            Box(modifier = Modifier.fillMaxWidth().height(132.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(122.dp).background(SparkPalette.RaisedCard, CircleShape))
-                Box(Modifier.size(78.dp).background(SparkPalette.Electric.copy(alpha = 0.36f), CircleShape))
-                Text("✦", style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.primary)
-            }
-        } else {
-            Spacer(Modifier.height(36.dp))
-        }
-        Surface(shape = RoundedCornerShape(28.dp), color = SparkPalette.NightCard,
-            border = BorderStroke(1.dp, SparkPalette.Cyan.copy(alpha = 0.22f))) {
-            Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(SparkPalette.RaisedCard, SparkPalette.NightCard, SparkPalette.Midnight))).padding(28.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Text(page.eyebrow, style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary, letterSpacing = 1.3.sp)
-                Text(page.title, style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.SemiBold, lineHeight = 42.sp)
-                Text(page.description, style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (step == 0 || step == 4) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                SparkBurst(Modifier.size(if(step == 0) 164.dp else 124.dp))
             }
         }
+        SparkHeading(page.eyebrow, page.title, page.description)
         if (step == 3) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
@@ -138,7 +121,7 @@ fun FirstLightScreen(step: Int, focus: String, onFocus: (String) -> Unit, onWrit
         }
         Spacer(Modifier.height(24.dp))
         Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
-            Text(if (step == pages.lastIndex) "Open my Spark" else "Continue")
+            Text(when(step){ 0 -> "Begin"; 2 -> "Write later"; pages.lastIndex -> "Open my Spark"; else -> "Continue" })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (step > 0) {

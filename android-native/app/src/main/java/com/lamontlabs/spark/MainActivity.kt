@@ -10,6 +10,11 @@ import androidx.core.content.ContextCompat
 import com.lamontlabs.spark.privacy.PrivacyPreferences
 import com.lamontlabs.spark.reminders.ReminderScheduler
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -34,6 +39,10 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         val repository = ReflectionRepository(SparkDatabase.get(applicationContext).reflectionDao())
         setContent {
             SparkTheme {
@@ -63,7 +72,9 @@ class MainActivity : ComponentActivity() {
                     }
                     var onboardingEditor by rememberSaveable { mutableStateOf<String?>(null) }
                     when (completed) {
-                        null -> Unit
+                        null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
                         true -> SparkNavigation(repository)
                         false -> if (onboardingEditor != null) {
                             ReflectionEditor(

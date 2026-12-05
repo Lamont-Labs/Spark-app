@@ -1,18 +1,27 @@
-# Spark 3 — isolated Android foundation
+# Spark 3 native Android preview
 
-This directory is a new Kotlin/Jetpack Compose proof-of-build alongside the unchanged Expo legacy source. It is **not** a verified upgrade path for installed Spark 2.3 users.
+A private, offline journal for gratitude, daily wins, and affirmations. The Compose app lives here; the legacy Expo app at the repository root is unchanged.
 
-Build with JDK 17, Android SDK 35, and Gradle 8.13:
+- **First Light** introduces the app, offers a focus choice and a first reflection, and keeps reminders opt-in.
+- **Today** offers a focus-aware quick entry and shows the live number of reflections saved today.
+- **Journal** displays date-grouped reflections with local text search, Gratitude/Wins filters, and private photo previews.
+- **Affirm** provides a daily affirmation and a bundled offline library.
+- **You** shows actual reflection activity, including the last seven days, plus privacy controls, reminders and local import/export.
+- The reflection editor supports keyboard input, prompts, optional mood and photos, and confirmation before discarding unsaved work.
+
+## Build and verify
+
+With JDK 17, Android SDK 35 and Gradle 8.13:
 
 ```sh
 cd android-native
-gradle --no-daemon :app:assembleDebug
+gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+# With an emulator or test device running:
+gradle --no-daemon :app:connectedDebugAndroidTest
 ```
 
-CI workflow: `.github/workflows/spark3-android.yml`. The APK artifact is only available after the workflow succeeds.
+The GitHub Actions workflow `spark3-android.yml` checks the preview package, offline manifest, APK signature, and Android tests.
 
-Current screen: static Today composition with Gratitude, Daily Win and Affirmation cards. No navigation, editing, persistence, app lock, import/export or migration is implemented.
+**Installation boundary:** The native preview uses `com.lamontlabs.spark.preview`, separate from the older Spark package. The debug artifact is not a production-signed upgrade. A preview already installed with a different debug signer may refuse an update; export any journal and photos before replacing that preview. Do not uninstall an existing app to force a test.
 
-Security baseline: no INTERNET permission requested; Android automatic backup disabled in manifest. Verify the final merged manifest and actual device behavior before claiming release compliance.
-
-**Upgrade caution:** Existing Expo builds may use the same package ID with different signing keys. Installing this debug APK over an existing installation may fail. Never uninstall an existing app containing journal data without exporting it first.
+No network permission is requested and Android automatic backup is disabled. Exported files are not encrypted; store them privately. The rebuild does not change the Room schema, app storage paths or archive format.
