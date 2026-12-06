@@ -7,6 +7,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -47,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier) {
     val enabled by preferences.resurfacingEnabled.collectAsState(initial = false)
@@ -125,7 +129,7 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
         modifier = modifier.fillMaxSize().sparkBackdrop().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        SparkHeading("PRIVACY", "Your data. Your choices.", "Reflections are saved in Spark’s private storage on this device.")
+        SparkHeading("YOUR JOURNAL", "Privacy & preferences", "Your reflections are stored privately on this device.")
         SparkGlassSurface(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -139,7 +143,7 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
                 Text("Remember past moments", style = MaterialTheme.typography.titleMedium)
                 Text("Show an older reflection on Today. Off by default.", style = MaterialTheme.typography.bodySmall)
             }
-            Switch(checked = enabled, onCheckedChange = { next -> scope.launch { preferences.setResurfacingEnabled(next) } })
+            Switch(modifier = Modifier.semantics { contentDescription = "Remember past moments" }, checked = enabled, onCheckedChange = { next -> scope.launch { preferences.setResurfacingEnabled(next) } })
         }
         Text("No account or cloud sync is required. This setting stays on your device.", style = MaterialTheme.typography.bodySmall)
             }
@@ -159,7 +163,7 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
                 Text(if (remindersEnabled) "On · a gentle nudge" else "Off · entirely optional",
                     style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
             }
-            Switch(checked = remindersEnabled, onCheckedChange = { next ->
+            Switch(modifier = Modifier.semantics { contentDescription = "Daily reminder" }, checked = remindersEnabled, onCheckedChange = { next ->
                 if (next && Build.VERSION.SDK_INT >= 33) {
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else scope.launch {
@@ -170,8 +174,8 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
         }
         Text("Choose a preferred time. Reminders stay local, never include journal text, and may arrive around that time.",
             style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
-        Row(modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(9 to "Morning", 14 to "Afternoon", 19 to "Evening").forEach { (hour, label) ->
                 FilterChip(selected = reminderHour == hour, onClick = {
                     scope.launch {

@@ -70,8 +70,10 @@ internal fun TodayDestination(
             item {
                 SparkGlassSurface(Modifier.fillMaxWidth(), prominent = true) {
                     Box(Modifier.fillMaxWidth().clipToBounds()) {
-                        SparkBurst(Modifier.align(Alignment.TopEnd).offset(x = 50.dp, y = (-44).dp).size(210.dp), 0.76f)
-                        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            SparkLandscape(Modifier.fillMaxWidth().height(156.dp), Math.floorMod(today.toEpochDay(), 3L).toInt())
+                            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                             SparkLabel("TODAY’S SPARK")
                             Text(prompt, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge,
                                 color = SparkPalette.Ice)
@@ -81,6 +83,7 @@ internal fun TodayDestination(
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                                 Text(if(gratitude) "Write a reflection" else "Record a win", Modifier.weight(1f))
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                            }
                             }
                         }
                     }

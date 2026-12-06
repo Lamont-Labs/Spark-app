@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -43,7 +44,7 @@ import com.lamontlabs.spark.privacy.PrivacyScreen
 import com.lamontlabs.spark.progress.ProgressScreen
 
 private enum class Destination(val label: String) {
-    TODAY("Today"), JOURNAL("Journal"), AFFIRM("Affirm"), YOU("You")
+    TODAY("Today"), AFFIRM("Affirm"), JOURNAL("Journal"), YOU("You")
 }
 
 @Composable
@@ -83,41 +84,44 @@ fun SparkNavigation(repository: ReflectionRepository) {
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = SparkPalette.Midnight,
-                tonalElevation = 0.dp
-            ) {
-                Destination.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = destination == item,
-                        onClick = { selected = item.name },
-                        icon = {
-                            Icon(
-                                imageVector = when (item) {
-                                    Destination.TODAY -> Icons.Outlined.WbSunny
-                                    Destination.JOURNAL -> Icons.Outlined.MenuBook
-                                    Destination.AFFIRM -> Icons.Outlined.AutoAwesome
-                                    Destination.YOU -> Icons.Outlined.PersonOutline
-                                },
-                                contentDescription = null
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
+                NavigationBar(
+                    containerColor = SparkPalette.Midnight,
+                    tonalElevation = 0.dp
+                ) {
+                    Destination.entries.forEach { item ->
+                        NavigationBarItem(
+                            selected = destination == item,
+                            onClick = { selected = item.name },
+                            icon = {
+                                Icon(
+                                    imageVector = when (item) {
+                                        Destination.TODAY -> Icons.Outlined.WbSunny
+                                        Destination.JOURNAL -> Icons.Outlined.MenuBook
+                                        Destination.AFFIRM -> Icons.Outlined.AutoAwesome
+                                        Destination.YOU -> Icons.Outlined.PersonOutline
+                                    },
+                                    contentDescription = null
+                                )
+                            },
+                            label = {
+                                Text(
+                                    item.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            },
+                            alwaysShowLabel = true,
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = SparkPalette.Cyan,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                unselectedIconColor = SparkPalette.MutedBlue,
+                                unselectedTextColor = SparkPalette.MutedBlue
                             )
-                        },
-                        label = {
-                            Text(
-                                item.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1
-                            )
-                        },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = SparkPalette.Void,
-                            selectedTextColor = SparkPalette.Cyan,
-                            indicatorColor = SparkPalette.Cyan.copy(alpha = 0.92f),
-                            unselectedIconColor = SparkPalette.MutedBlue,
-                            unselectedTextColor = SparkPalette.MutedBlue
                         )
-                    )
+                    }
                 }
             }
         }
@@ -134,7 +138,7 @@ fun SparkNavigation(repository: ReflectionRepository) {
             viewStates.SaveableStateProvider(active.name) { when (active) {
                 Destination.TODAY -> TodayDestination(repository, resurfacingEnabled, focus, Modifier,
                     onEdit = { editingKind = it }, onAffirm = { selected = Destination.AFFIRM.name }, onJournal = { selected = Destination.JOURNAL.name })
-                Destination.JOURNAL -> JournalScreen(repository, Modifier)
+                Destination.JOURNAL -> JournalScreen(repository, Modifier, onWrite = { editingKind = "GRATITUDE" })
                 Destination.AFFIRM -> AffirmScreen(Modifier)
                 Destination.YOU -> ProgressScreen(repository, onPrivacy = { privacyOpen = true })
             } }

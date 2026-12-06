@@ -1,6 +1,12 @@
 package com.lamontlabs.spark.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.lamontlabs.spark.R
 import androidx.compose.foundation.layout.safeDrawingPadding
 import com.lamontlabs.spark.design.SparkBurst
 import com.lamontlabs.spark.design.SparkHeading
@@ -35,7 +41,7 @@ import androidx.compose.ui.unit.sp
 
 private data class IntroPage(val eyebrow: String, val title: String, val description: String)
 private val pages = listOf(
-    IntroPage("WELCOME TO SPARK", "Notice the good.", "A quiet place for gratitude, your daily wins, and the words you want to carry forward."),
+    IntroPage("DAILY AFFIRMATIONS", "A little light, every day.", "Find words for the day ahead and a quiet place to keep your own."),
     IntroPage("MAKE IT YOURS", "Your pace. Your story.", "Start with gratitude, celebrate a small win, or simply read an affirmation. There is no perfect way to begin."),
     IntroPage("YOUR FIRST SPARK", "Small moments matter.", "Write a private reflection now, or skip this step and come back to it on Today."),
     IntroPage("FIND YOUR RHYTHM", "Come back when it feels right.", "Gentle reminders are optional and off by default. You can choose them later in preferences."),
@@ -62,7 +68,8 @@ fun FirstLightScreen(step: Int, focus: String, onFocus: (String) -> Unit, onWrit
         )
         if (step == 0 || step == 4) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                SparkBurst(Modifier.size(if(step == 0) 164.dp else 124.dp))
+                Image(painterResource(R.drawable.afterglow_first_light), contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().height(if (step == 0) 205.dp else 145.dp).clip(RoundedCornerShape(21.dp)), contentScale = ContentScale.Crop)
             }
         }
         SparkHeading(page.eyebrow, page.title, page.description)

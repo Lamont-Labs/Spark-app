@@ -53,7 +53,7 @@ jobs:
           test -s "$APK"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.lamontlabs.spark.preview'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.lamontlabs.spark.preview.afterglow'"
           if "$AAPT" dump permissions "$APK" | grep -F "android.permission.INTERNET"; then
             echo "Unexpected INTERNET permission in offline Spark build" >&2
             exit 1
@@ -65,14 +65,15 @@ jobs:
         shell: bash
         run: |
           cd android-native/app/build/outputs/apk/debug
-          sha256sum app-debug.apk > SHA256SUMS.txt
+          cp app-debug.apk Spark-Afterglow.apk
+          sha256sum Spark-Afterglow.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish installable test APK
         uses: actions/upload-artifact@v4
         with:
-          name: spark3-debug-apk
+          name: spark-afterglow-apk
           path: |
-            android-native/app/build/outputs/apk/debug/app-debug.apk
+            android-native/app/build/outputs/apk/debug/Spark-Afterglow.apk
             android-native/app/build/outputs/apk/debug/SHA256SUMS.txt
           retention-days: 30
           if-no-files-found: error
@@ -105,13 +106,17 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-boot-timeout: 600
-          script: cd android-native && gradle --no-daemon :app:connectedDebugAndroidTest
+          script: |
+            gradle -p android-native --no-daemon :app:connectedDebugAndroidTest
+            adb install -r android-native/app/build/outputs/apk/debug/app-debug.apk
+            python3 android-native/verification/afterglow_smoke.py
       - name: Upload Android test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: spark3-emulator-test-results
           path: |
+            android-native/app/build/outputs/spark-screens/
             android-native/app/build/reports/androidTests/connected/
             android-native/app/build/outputs/androidTest-results/connected/
           if-no-files-found: ignore

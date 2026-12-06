@@ -59,7 +59,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifier) {
+fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifier, onWrite: (() -> Unit)? = null) {
     val context = LocalContext.current
     val photoStore = remember(context) { PrivatePhotoStore(context) }
     val stream = remember(repository) { repository.observeAll() }

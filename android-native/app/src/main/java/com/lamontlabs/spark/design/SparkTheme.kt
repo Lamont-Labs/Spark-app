@@ -7,23 +7,23 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Spark visual identity v1: cinematic midnight, electric cyan, quiet reflective surfaces.
 // Legacy palette aliases are retained until all existing screens are migrated.
 object SparkPalette {
-    val Void = Color(0xFF010916)
-    val Midnight = Color(0xFF041B36)
-    val NightCard = Color(0xFF0A2543)
-    val RaisedCard = Color(0xFF103153)
-    val Electric = Color(0xFF008DFF)
-    val Cyan = Color(0xFF22DFFF)
-    val Ice = Color(0xFFE8FAFF)
-    val MutedBlue = Color(0xFFB3CCDD)
-    val Hairline = Color(0xFF54758E)
+    val Void = Color(0xFF1D1821)
+    val Midnight = Color(0xFF241C27)
+    val NightCard = Color(0xFF302430)
+    val RaisedCard = Color(0xFF40303C)
+    val Electric = Color(0xFFDBAAC2)
+    val Cyan = Color(0xFFFFB399)
+    val Ice = Color(0xFFFFF2E2)
+    val MutedBlue = Color(0xFFD8C5CB)
+    val Hairline = Color(0xFF927780)
 
     // Transitional aliases for previously implemented screens.
     val Ivory = Ice
@@ -66,7 +66,7 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant = SparkPalette.MutedBlue,
     outline = SparkPalette.Hairline,
     surfaceVariant = SparkPalette.RaisedCard,
-    outlineVariant = Color(0xFF2B4A65)
+    outlineVariant = Color(0xFF5F4857)
 )
 
 object SparkSpacing {
@@ -94,16 +94,22 @@ private val SparkShapes = Shapes(
 
 private val SparkTypography = Typography().let { base ->
     base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = FontFamily.Serif, letterSpacing = (-1.6).sp),
+        displayMedium = base.displayMedium.copy(fontFamily = FontFamily.Serif, letterSpacing = (-1).sp),
+        headlineMedium = base.headlineMedium.copy(fontFamily = FontFamily.Serif),
         headlineLarge = base.headlineLarge.copy(
+            fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.7).sp,
             lineHeight = 40.sp
         ),
         headlineSmall = base.headlineSmall.copy(
+            fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.3).sp
         ),
         titleLarge = base.titleLarge.copy(
+            fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.2).sp
         ),

@@ -1,109 +1,97 @@
 package com.lamontlabs.spark.affirm
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
-import com.lamontlabs.spark.design.SparkBurst
-import com.lamontlabs.spark.design.SparkHeading
-import com.lamontlabs.spark.design.sparkBackdrop
-import com.lamontlabs.spark.design.SparkPalette
-import com.lamontlabs.spark.design.SparkGlassSurface
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import com.lamontlabs.spark.design.*
 import java.time.LocalDate
 
-/**
- * Bundled offline affirmations. No model-generated or network content.
- * This starter set is intentionally small pending the governed content library.
- */
-private val affirmations = listOf(
-    "I can grow at my own pace.",
-    "My effort matters, even when progress feels small.",
-    "I can be kind to myself while I learn.",
-    "Today offers another chance to begin.",
-    "I am allowed to celebrate small victories.",
-    "I can ask for help when I need it.",
-    "I notice the good without ignoring what is hard."
+private data class Leaf(val theme: String, val words: String)
+private val leaves = listOf(
+    Leaf("Growth", "I can grow at my own pace."),
+    Leaf("Courage", "My effort matters, even when progress feels small."),
+    Leaf("Kindness", "I can be kind to myself while I learn."),
+    Leaf("Beginnings", "Today offers another chance to begin."),
+    Leaf("Joy", "I am allowed to celebrate small victories."),
+    Leaf("Connection", "I can ask for help when I need it."),
+    Leaf("Gratitude", "I notice the good without ignoring what is hard."),
+    Leaf("Rest", "I can put something down before I pick something up."),
+    Leaf("Attention", "There is room in this day to notice one beautiful thing."),
+    Leaf("Patience", "I can let an unfinished thought rest."),
+    Leaf("Trust", "I can take the next small step with what I know today."),
+    Leaf("Belonging", "I can be myself in the company of people who care.")
 )
+
+private fun pageFor(date: LocalDate) = Math.floorMod(date.toEpochDay(), leaves.size.toLong()).toInt()
+internal fun dailyAffirmation(date: LocalDate) = leaves[pageFor(date)].words
 
 @Composable
 fun AffirmScreen(modifier: Modifier = Modifier) {
-    val day = LocalDate.now().toEpochDay()
-    val featured = affirmations[Math.floorMod(day, affirmations.size.toLong()).toInt()]
-    var libraryExpanded by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(
-        modifier = modifier.fillMaxSize().sparkBackdrop(),
-        contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            SparkHeading("AFFIRM", "Words to carry.", "One sentence to come back to today.")
-        }
-        item {
-            SparkGlassSurface(modifier = Modifier.fillMaxWidth(), prominent = true) {
-                Box {
-                    SparkBurst(Modifier.align(Alignment.TopEnd).offset(x = 25.dp, y = (-25).dp).size(125.dp), 0.42f)
-                    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("TODAY’S AFFIRMATION", style = MaterialTheme.typography.labelMedium, color = SparkPalette.Cyan)
-                        Text("“$featured”", style = MaterialTheme.typography.headlineSmall, color = SparkPalette.Ice)
+    val today = LocalDate.now()
+    val daily = pageFor(today)
+    var page by rememberSaveable(today.toEpochDay()) { mutableIntStateOf(daily) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val leaf = leaves[page]
+    val c = MaterialTheme.colorScheme
+    Box(modifier.fillMaxSize().sparkBackdrop(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = PaddingValues(22.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SparkLabel("SPARK")
+                    Text("Affirmations", Modifier.semantics { heading() }, style = MaterialTheme.typography.displayMedium)
+                }
+            }
+            item {
+                Surface(shape = RoundedCornerShape(24.dp), color = c.surface, border = BorderStroke(1.dp, c.outlineVariant)) {
+                    Column {
+                        SparkLandscape(Modifier.fillMaxWidth().aspectRatio(2.16f), page)
+                        Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            SparkLabel(if (page == daily) "TODAY  /  " + leaf.theme.uppercase() else leaf.theme.uppercase())
+                            Text(leaf.words, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                style = MaterialTheme.typography.headlineLarge, color = c.onSurface)
+                            HorizontalDivider(color = c.outlineVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${page + 1} of ${leaves.size}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
+                                    color = c.onSurfaceVariant)
+                                IconButton(onClick = { page = Math.floorMod(page - 1, leaves.size) }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Previous affirmation")
+                                }
+                                FilledTonalIconButton(onClick = { page = (page + 1) % leaves.size }) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next affirmation")
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("Your affirmation library", style = MaterialTheme.typography.titleLarge,
-                        color = SparkPalette.Ice)
-                    Text("${affirmations.size} offline reminders", style = MaterialTheme.typography.bodySmall,
-                        color = SparkPalette.MutedBlue)
-                }
-                TextButton(onClick = { libraryExpanded = !libraryExpanded }) {
-                    Text(if (libraryExpanded) "Show less" else "Explore")
-                    Icon(
-                        if (libraryExpanded) Icons.Filled.KeyboardArrowUp
-                        else Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null
-                    )
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("The collection", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Close" else "Browse") }
                 }
             }
-        }
-        if (libraryExpanded) {
-            items(affirmations, key = { it }) { affirmation ->
-                SparkGlassSurface(modifier = Modifier.fillMaxWidth(), accent = SparkPalette.Electric) {
-                    Text(affirmation, modifier = Modifier.padding(20.dp),
-                        style = MaterialTheme.typography.bodyLarge, color = SparkPalette.Ice)
+            if (showAll) itemsIndexed(leaves, key = { _, it -> it.words }) { index, entry ->
+                Surface(onClick = { page = index; showAll = false }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                    color = c.surfaceVariant) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(entry.theme, style = MaterialTheme.typography.labelMedium, color = c.primary)
+                        Text(entry.words, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
-        }
-        item {
-            Text(
-                "These affirmations are built into Spark and work offline.",
-                style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue
-            )
         }
     }
 }
