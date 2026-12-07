@@ -1,5 +1,5 @@
 <resources>
-    <color name="spark_void">#010916</color>
+    <color name="spark_void">#1D1821</color>
     <style name="SparkLaunch" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/spark_void</item>
         <item name="android:statusBarColor">@color/spark_void</item>

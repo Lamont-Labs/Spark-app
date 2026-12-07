@@ -6,7 +6,18 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
-import com.lamontlabs.spark.design.SparkHeading
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.heading
+import java.time.format.DateTimeFormatter
 import com.lamontlabs.spark.design.sparkBackdrop
 import kotlinx.coroutines.CancellationException
 import androidx.activity.result.contract.ActivityResultContracts
@@ -111,18 +122,29 @@ fun ReflectionEditor(
         modifier = Modifier.fillMaxSize().sparkBackdrop().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        SparkHeading(label.uppercase(), if (kind == "GRATITUDE") "Keep the good." else "Celebrate a win.",
-            prompt?.text ?: if (kind == "GRATITUDE") "What are you grateful for today?" else "What did you accomplish, big or small?")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = requestBack, enabled = !saving && !importing) {
+                Icon(Icons.Outlined.ArrowBack, contentDescription = "Go back")
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
+                style = MaterialTheme.typography.labelLarge, color = SparkPalette.MutedBlue)
+        }
+        HorizontalDivider(color = SparkPalette.Hairline.copy(alpha = 0.45f))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = SparkPalette.Apricot)
+        Text(prompt?.text ?: if (kind == "GRATITUDE") "What are you grateful for today?" else "What did you accomplish today?",
+            Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = SparkPalette.Ice)
         OutlinedTextField(
             value = body,
             onValueChange = { body = it; error = null },
             label = { Text("Your reflection") },
-            minLines = 4,
+            minLines = 5,
+            textStyle = MaterialTheme.typography.bodyLarge,
             shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving && !importing
         )
-        Text("How did this moment feel? (optional)", style = MaterialTheme.typography.labelLarge)
+        Text("Mood (optional)", style = MaterialTheme.typography.labelLarge)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -141,7 +163,7 @@ fun ReflectionEditor(
             Text(if (importing) "Attaching photo…" else if (selectedPhoto == null) "Attach a photo (optional)" else "Replace attached photo")
         }
         if (selectedPhoto != null) {
-            Text("✓ Photo attached privately", style = MaterialTheme.typography.bodySmall, color = SparkPalette.Cyan)
+            Text("Photo attached", style = MaterialTheme.typography.bodySmall, color = SparkPalette.Cyan)
             OutlinedButton(onClick = { selectedPhoto?.let { photoStore.delete(it) }; selectedPhoto = null }, enabled = !saving && !importing) {
                 Text("Remove photo")
             }
@@ -162,7 +184,7 @@ fun ReflectionEditor(
                         } catch (exception: CancellationException) {
                             throw exception
                         } catch (exception: Exception) {
-                            error = "Could not save. Your text is still here; please retry."
+                            error = "Could not save. Your text is still here. Try again."
                         } finally {
                             saving = false
                         }
@@ -170,16 +192,11 @@ fun ReflectionEditor(
                 }
             },
             enabled = !saving && !importing,
-            modifier = Modifier.fillMaxWidth()
-        ) { if (saving) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save reflection") }
-        OutlinedButton(
-            onClick = requestBack,
-            enabled = !saving && !importing,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Back") }
-        Text(
-            "Saved privately on this device. No cloud account required.",
-            style = MaterialTheme.typography.bodySmall
-        )
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        ) { if (saving) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save to journal") }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(14.dp), tint = SparkPalette.MutedBlue)
+            Text("Private on this device", style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
+        }
     }
 }

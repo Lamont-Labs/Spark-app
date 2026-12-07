@@ -10,10 +10,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -22,12 +22,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 fun Modifier.sparkBackdrop() = background(
-    Brush.verticalGradient(listOf(SparkPalette.Midnight, SparkPalette.Void, SparkPalette.Void))
+    Brush.verticalGradient(
+        0f to SparkPalette.Midnight,
+        0.42f to SparkPalette.Void,
+        1f to SparkPalette.Void
+    )
 )
 
 @Composable
 fun SparkHeading(kicker: String, title: String, detail: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SparkLabel(kicker)
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge,
             color = SparkPalette.Ice)
@@ -37,46 +41,47 @@ fun SparkHeading(kicker: String, title: String, detail: String, modifier: Modifi
 
 @Composable
 fun SparkLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = SparkPalette.Cyan,
-        style = MaterialTheme.typography.labelMedium, letterSpacing = 2.sp)
+    Text(text, modifier, color = SparkPalette.Coral,
+        style = MaterialTheme.typography.labelMedium, letterSpacing = 1.45.sp)
 }
 
-/** Original, statically drawn brand mark. No images, network, flashing or forced motion. */
+/** A rising sun and its reflection, drawn in the same proportions at every size. */
 @Composable
 fun SparkBurst(modifier: Modifier = Modifier, intensity: Float = 1f) {
     Canvas(modifier) {
-        val radius = size.minDimension * 0.5f
-        if (radius > 0f) lightBurst(center, radius, intensity)
-    }
-}
-
-private fun DrawScope.lightBurst(origin: Offset, radius: Float, intensity: Float) {
-    drawCircle(
-        Brush.radialGradient(
-            0f to SparkPalette.Cyan.copy(alpha = 0.48f * intensity),
-            0.37f to SparkPalette.Electric.copy(alpha = 0.19f * intensity),
-            1f to Color.Transparent,
-            center = origin, radius = radius
-        ), radius, origin
-    )
-    for (i in 0 until 36) {
-        val angle = i * 0.1745329f
-        val long = i % 9 == 0
-        val d = Offset(cos(angle), sin(angle))
-        val inner = if (long) 0.03f else (0.16f + (i % 4) * 0.09f)
-        val reach = if (long) 0.93f else (0.34f + ((i * 17) % 10) * 0.061f)
-        val start = origin + d * (radius * inner)
-        val tip = origin + d * (radius * reach)
-        drawLine(
-            Brush.linearGradient(
-                listOf(SparkPalette.Ice.copy(alpha = (if(long) 0.92f else 0.47f) * intensity),
-                    SparkPalette.Electric.copy(alpha = 0.08f * intensity)), start, tip
-            ), start, tip, strokeWidth = (if(long) 1.6.dp else 0.65.dp).toPx(), cap = StrokeCap.Round
+        val span = size.minDimension
+        if (span <= 0f) return@Canvas
+        val strength = intensity.coerceIn(0f, 1f)
+        val horizon = Offset(center.x, center.y + span * 0.04f)
+        val radius = span * 0.25f
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(SparkPalette.Coral.copy(alpha = 0.19f * strength), Color.Transparent),
+                center = horizon, radius = span * 0.5f
+            ), radius = span * 0.5f, center = horizon
         )
-        if (i % 3 == 1) {
-            drawCircle(SparkPalette.Cyan.copy(alpha = 0.54f * intensity),
-                (if(i % 2 == 0) 1.5.dp else 0.85.dp).toPx(), origin + d * (radius * (reach + 0.065f)))
+        drawArc(
+            brush = Brush.verticalGradient(
+                listOf(SparkPalette.Apricot, SparkPalette.Coral),
+                startY = horizon.y - radius, endY = horizon.y
+            ),
+            startAngle = 180f, sweepAngle = 180f, useCenter = true,
+            topLeft = Offset(horizon.x - radius, horizon.y - radius),
+            size = Size(2 * radius, 2 * radius), alpha = strength
+        )
+        val gold = SparkPalette.Apricot.copy(alpha = strength)
+        for (ray in 1..7) {
+            val angle = Math.PI * ray / 8
+            val direction = Offset(cos(angle).toFloat(), -sin(angle).toFloat())
+            val reach = if (ray == 4) 1.62f else 1.42f
+            drawLine(gold, horizon + direction * (radius * 1.19f),
+                horizon + direction * (radius * reach), span * 0.009f, cap = StrokeCap.Round)
+        }
+        for (line in 0..2) {
+            val halfWidth = radius * (1f - line * 0.24f)
+            val y = horizon.y + span * (0.05f + line * 0.049f)
+            drawLine(gold, Offset(center.x - halfWidth, y), Offset(center.x + halfWidth, y),
+                span * 0.016f, cap = StrokeCap.Round)
         }
     }
-    drawCircle(SparkPalette.Ice.copy(alpha = intensity), 3.dp.toPx(), origin)
 }

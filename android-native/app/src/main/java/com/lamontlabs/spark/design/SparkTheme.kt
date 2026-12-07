@@ -8,6 +8,8 @@ import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import com.lamontlabs.spark.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
@@ -27,29 +29,35 @@ object SparkPalette {
 
     // Transitional aliases for previously implemented screens.
     val Ivory = Ice
-    val Paper = Color(0xFFF4FAFF)
-    val Ink = Color(0xFF071A2D)
-    val MutedInk = Color(0xFF365267)
+    val Paper = Color(0xFFFFF5EC)
+    val Ink = Color(0xFF281E27)
+    val MutedInk = Color(0xFF594452)
     val Peach = Cyan
     val Lavender = Electric
-    val Apricot = Cyan
+    val Apricot = Color(0xFFFFD2A4)
+    val Plum = Midnight
+    val Dusk = RaisedCard
+    val Coral = Cyan
+    val Cream = Ice
+    val Mist = MutedBlue
+    val Mauve = Electric
     val NightLavender = Cyan
     val NightIvory = Ice
 }
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF005DAF),
+    primary = Color(0xFF8B3F34),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD8EEFF),
+    primaryContainer = Color(0xFFFFDED0),
     onPrimaryContainer = SparkPalette.Ink,
-    secondary = Color(0xFF006C80),
+    secondary = Color(0xFF704257),
     onSecondary = Color.White,
-    background = Color(0xFFF1F8FF),
+    background = Color(0xFFFFF6EF),
     onBackground = SparkPalette.Ink,
     surface = Color.White,
     onSurface = SparkPalette.Ink,
     onSurfaceVariant = SparkPalette.MutedInk,
-    outline = Color(0xFF567083)
+    outline = Color(0xFF806A72)
 )
 
 private val DarkColors = darkColorScheme(
@@ -66,7 +74,16 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant = SparkPalette.MutedBlue,
     outline = SparkPalette.Hairline,
     surfaceVariant = SparkPalette.RaisedCard,
-    outlineVariant = Color(0xFF5F4857)
+    outlineVariant = Color(0xFF5F4857),
+    secondaryContainer = SparkPalette.RaisedCard,
+    onSecondaryContainer = SparkPalette.Ice,
+    tertiary = SparkPalette.Apricot,
+    onTertiary = SparkPalette.Void,
+    surfaceContainerLowest = SparkPalette.Void,
+    surfaceContainerLow = SparkPalette.Midnight,
+    surfaceContainer = SparkPalette.NightCard,
+    surfaceContainerHigh = SparkPalette.RaisedCard,
+    surfaceContainerHighest = Color(0xFF4B3847)
 )
 
 object SparkSpacing {
@@ -92,24 +109,31 @@ private val SparkShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)
 )
 
+private val EditorialSerif = FontFamily(
+    Font(R.font.cormorant_medium, FontWeight.Medium),
+    Font(R.font.cormorant_semibold, FontWeight.SemiBold)
+)
+
 private val SparkTypography = Typography().let { base ->
     base.copy(
-        displayLarge = base.displayLarge.copy(fontFamily = FontFamily.Serif, letterSpacing = (-1.6).sp),
-        displayMedium = base.displayMedium.copy(fontFamily = FontFamily.Serif, letterSpacing = (-1).sp),
-        headlineMedium = base.headlineMedium.copy(fontFamily = FontFamily.Serif),
+        displayLarge = base.displayLarge.copy(fontFamily = EditorialSerif, letterSpacing = (-1.6).sp),
+        displayMedium = base.displayMedium.copy(fontFamily = EditorialSerif, letterSpacing = (-1).sp),
+        displaySmall = base.displaySmall.copy(fontFamily = EditorialSerif, fontWeight = FontWeight.Medium),
+        headlineMedium = base.headlineMedium.copy(fontFamily = EditorialSerif),
         headlineLarge = base.headlineLarge.copy(
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.7).sp,
-            lineHeight = 40.sp
+            fontFamily = EditorialSerif,
+            fontSize = 38.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = (-0.65).sp,
+            lineHeight = 42.sp
         ),
         headlineSmall = base.headlineSmall.copy(
-            fontFamily = FontFamily.Serif,
+            fontFamily = EditorialSerif,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.3).sp
         ),
         titleLarge = base.titleLarge.copy(
-            fontFamily = FontFamily.Serif,
+            fontFamily = EditorialSerif,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.2).sp
         ),

@@ -8,7 +8,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import com.lamontlabs.spark.design.SparkHeading
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.Button
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.lamontlabs.spark.design.sparkBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,7 +78,7 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
     val photoStore = remember(context) { PrivatePhotoStore(context) }
     val stream = remember(repository) { repository.observeAll() }
     val reflections by stream.collectAsState(initial = emptyList())
-    val dateFormat = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d") }
+    val dateFormat = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy") }
     var search by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("ALL") }
     val matching = remember(reflections, search, filter) {
@@ -79,18 +93,24 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            SparkHeading("YOUR JOURNAL", "The good you’ve kept.", "A private record of gratitude and small wins.")
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.Lock, null, tint = SparkPalette.Apricot, modifier = Modifier.size(15.dp))
+                    Text("Private on this device", style = MaterialTheme.typography.labelMedium, color = SparkPalette.Apricot)
+                }
+                Text("Journal", Modifier.semantics { heading() }, style = MaterialTheme.typography.displayMedium, color = SparkPalette.Ice)
+            }
         }
         if (reflections.isNotEmpty()) {
             item {
-                OutlinedTextField(search, { search = it }, singleLine = true, label = { Text("Search reflections") },
+                OutlinedTextField(search, { search = it }, singleLine = true, leadingIcon = { Icon(Icons.Outlined.Search, null) }, label = { Text("Search reflections") },
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
                     trailingIcon = { if(search.isNotEmpty()) TextButton(onClick = { search = "" }) { Text("Clear") } })
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("ALL" to "All", "GRATITUDE" to "Gratitude", "WIN" to "Wins").forEach { (key, label) ->
                         FilterChip(selected = filter == key, onClick = { filter = key; expandedDate = null },
-                            label = { Text(label) })
+                            label = { Text(label) }, shape = RoundedCornerShape(50))
                     }
                 }
             }
@@ -101,12 +121,16 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
         }
         if (reflections.isEmpty()) {
             item {
-                SparkGlassSurface(modifier = Modifier.fillMaxWidth(), prominent = true) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(SparkPalette.NightCard)) {
+                    BookEngraving()
                     Column(modifier = Modifier.fillMaxWidth().padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("A beautiful beginning", style = MaterialTheme.typography.titleLarge, color = SparkPalette.Ice)
-                        Text("Your gratitude and daily wins will find a home here. Start with one small moment on Today.",
+                        Text("Your first page", style = MaterialTheme.typography.headlineMedium, color = SparkPalette.Ice)
+                        Text("What’s one thing you’d like to remember about today?",
                             style = MaterialTheme.typography.bodyLarge, color = SparkPalette.MutedBlue)
+                        if (onWrite != null) Button(onClick = onWrite, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text("Write a reflection")
+                        }
                     }
                 }
             }
@@ -168,20 +192,46 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                             val bitmap = preview.second
                             if (bitmap != null) {
                                 Image(bitmap.asImageBitmap(), contentDescription = "Attached reflection photo",
-                                    modifier = Modifier.fillMaxWidth().height(162.dp),
+                                    modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop)
                             } else if(preview.first) {
                                 Text("Attached photo unavailable", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         reflection.mood?.let { mood ->
-                            Text("FELT  ·  $mood", style = MaterialTheme.typography.labelMedium,
+                            Text("Feeling · $mood", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
             }
+        }
+    }
+}
+
+@Composable
+private fun BookEngraving() {
+    Canvas(Modifier.fillMaxWidth().height(144.dp)) {
+        val w = size.width
+        val h = size.height
+        val ink = SparkPalette.Apricot
+        drawRect(Brush.verticalGradient(listOf(SparkPalette.RaisedCard, SparkPalette.NightCard)))
+        val sun = Offset(w * 0.62f, h * 0.28f)
+        drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = 0.20f), Color.Transparent), sun, h * 0.8f), h * 0.8f, sun)
+        drawCircle(ink, h * 0.11f, sun)
+        drawCircle(ink.copy(alpha = 0.45f), h * 0.15f, sun, style = Stroke(0.7.dp.toPx()))
+        // Curves follow the fold of thirteen leaves across the spine.
+        for (leaf in 0..12) {
+            val t = leaf / 12f
+            val y = h * (0.57f + 0.27f * t)
+            val edge = w * (0.17f + 0.04f * (1f - t))
+            val path = Path().apply {
+                moveTo(edge, y)
+                cubicTo(w * 0.30f, y - h * 0.10f, w * 0.39f, y - h * 0.08f, w * 0.5f, h * (0.74f + t * 0.16f))
+                cubicTo(w * 0.62f, y - h * 0.13f, w * 0.72f, y - h * 0.18f, w - edge, y - h * 0.10f)
+            }
+            drawPath(path, ink.copy(alpha = if (leaf % 4 == 0) 0.82f else 0.35f), style = Stroke(0.9.dp.toPx()))
         }
     }
 }

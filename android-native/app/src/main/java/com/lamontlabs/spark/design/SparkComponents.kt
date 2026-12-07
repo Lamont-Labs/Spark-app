@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,8 +89,7 @@ fun SparkMomentCard(moment: SparkMoment, modifier: Modifier = Modifier) {
 }
 
 /**
- * Reusable midnight glass layer. Uses native Compose gradients rather than
- * blur or external render dependencies, keeping offline rendering deterministic.
+ * A quiet, tonal surface with a warm edge for reflection and journal content.
  */
 @Composable
 fun SparkGlassSurface(
@@ -102,8 +98,8 @@ fun SparkGlassSurface(
     prominent: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(if (prominent) 28.dp else 22.dp)
-    val edge = accent.copy(alpha = if (prominent) 0.42f else 0.22f)
+    val shape = RoundedCornerShape(if (prominent) 26.dp else 18.dp)
+    val edge = if (prominent) accent.copy(alpha = 0.32f) else SparkPalette.Hairline.copy(alpha = 0.32f)
     Surface(
         modifier = modifier,
         shape = shape,
@@ -116,29 +112,13 @@ fun SparkGlassSurface(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            accent.copy(alpha = if (prominent) 0.19f else 0.09f),
-                            SparkPalette.RaisedCard.copy(alpha = 0.74f),
+                            accent.copy(alpha = if (prominent) 0.13f else 0.045f),
+                            SparkPalette.RaisedCard.copy(alpha = if (prominent) 0.60f else 0.18f),
                             SparkPalette.NightCard
                         )
                     )
                 )
-                .drawBehind {
-                    val highlight = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            accent.copy(alpha = if (prominent) 0.55f else 0.28f),
-                            Color.White.copy(alpha = if (prominent) 0.23f else 0.12f),
-                            Color.Transparent
-                        )
-                    )
-                    drawLine(
-                        brush = highlight,
-                        start = Offset(size.width * 0.07f, 1.dp.toPx()),
-                        end = Offset(size.width * 0.93f, 1.dp.toPx()),
-                        strokeWidth = 1.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
+
         ) {
             content()
         }

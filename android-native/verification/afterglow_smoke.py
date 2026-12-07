@@ -1,4 +1,4 @@
-"""Open the signed-in-free Spark journey on a connected emulator and capture its screens."""
+"""Exercise the offline affirmation and journal flows on an Android emulator."""
 
 import re
 import subprocess
@@ -44,10 +44,14 @@ def locate(label, scroll=False):
     raise AssertionError(f"Spark did not display {label!r}")
 
 
-def press(label, scroll=False):
-    x0, y0, x1, y1 = map(int, re.findall(r"\d+", locate(label, scroll).get("bounds")))
+def tap_node(node):
+    x0, y0, x1, y1 = map(int, re.findall(r"\d+", node.get("bounds")))
     adb("shell", "input", "tap", str((x1+x0)//2), str((y1+y0)//2))
     time.sleep(.6)
+
+
+def press(label, scroll=False):
+    tap_node(locate(label, scroll))
 
 
 if __name__ == "__main__":
@@ -65,7 +69,21 @@ if __name__ == "__main__":
     locate("Previous affirmation")
     snapshot("04-next-card")
     press("Journal")
+    locate("Your first page")
     snapshot("05-journal")
+    press("Write a reflection", scroll=True)
+    field = next(node for node in nodes() if node.get("class") == "android.widget.EditText")
+    snapshot("06-editor")
+    tap_node(field)
+    journal_text = "Evening light on the water"
+    adb("shell", "input", "text", journal_text.replace(" ", "%s"))
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    press("Save to journal", scroll=True)
+    locate(journal_text, scroll=True)
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/com.lamontlabs.spark.MainActivity")
+    press("Journal")
+    locate(journal_text, scroll=True)
     press("You")
-    snapshot("06-progress")
+    snapshot("07-progress")
     assert adb("shell", "pidof", PACKAGE).strip()
