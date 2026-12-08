@@ -136,3 +136,21 @@ if __name__ == "__main__":
     press("Delete")
     locate("Your first page", scroll=True)
     assert adb("shell", "pidof", PACKAGE).strip()
+
+    font_scale = adb("shell", "settings", "get", "system", "font_scale").decode().strip()
+    try:
+        adb("shell", "settings", "put", "system", "font_scale", "1.45")
+        restart()
+        press("Affirm")
+        locate("Next affirmation")
+        locate("Save affirmation")
+        snapshot("11-affirmations-large-text")
+        press("Today")
+        press("Write a reflection", scroll=True)
+        locate("Save to journal")
+        snapshot("12-editor-large-text")
+    finally:
+        if font_scale == "null":
+            adb("shell", "settings", "delete", "system", "font_scale")
+        else:
+            adb("shell", "settings", "put", "system", "font_scale", font_scale)

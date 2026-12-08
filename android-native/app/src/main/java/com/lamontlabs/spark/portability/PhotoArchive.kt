@@ -219,7 +219,8 @@ class PhotoArchive(private val context: Context, private val dao: ReflectionDao)
                 val inserted = dao.insertIfAbsent(newRows)
                 val insertedIds = newRows.filterIndexed { index, _ -> inserted[index] != -1L }
                     .mapNotNull { it.photoId }.toSet()
-                for (id in installed) if (id !in insertedIds) photos.delete(id)
+                installed.removeAll(insertedIds)
+                for (id in installed) photos.delete(id)
                 ImportResult(inserted.count { it != -1L }, rows.size - inserted.count { it != -1L })
             }
         } catch (error: Exception) {
