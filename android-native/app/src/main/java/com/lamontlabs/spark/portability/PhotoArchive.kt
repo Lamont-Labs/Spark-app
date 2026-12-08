@@ -5,7 +5,11 @@ import com.lamontlabs.spark.data.ReflectionDao
 import com.lamontlabs.spark.data.ReflectionEntity
 import com.lamontlabs.spark.data.journalPhotoAccess
 import com.lamontlabs.spark.media.PrivatePhotoStore
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -192,28 +196,32 @@ class PhotoArchive(private val context: Context, private val dao: ReflectionDao)
                     require(sha256(staged[id] ?: error("Missing photo")) == expected) { "Corrupted photo bytes" }
                 }
             }
-            val newRows = rows.filter { dao.findById(it.id) == null }
-            val requiredPhotos = newRows.mapNotNull { it.photoId }.toSet()
-            for (id in requiredPhotos) {
-                require(photos.fileFor(id) == null) { "Photo ID already exists locally" }
-            }
-            for (id in requiredPhotos) {
-                val source = staged[id] ?: error("Missing photo")
-                val target = photos.newPhotoFile(id)
-                installed.add(id)
-                require(source.copyTo(target, overwrite = false).length() == source.length()) { "Photo copy failed" }
-                // Validate the installed copy, not only the staging source.
-                require(target.length() == source.length()) { "Installed photo length mismatch" }
-                if (version == 2) {
-                    val expected = checksums?.getString(id) ?: error("Missing photo checksum")
-                    require(sha256(target) == expected) { "Installed photo checksum mismatch" }
+            currentCoroutineContext().ensureActive()
+            // Finish installing files and committing their rows together if the screen closes mid-restore.
+            withContext(NonCancellable) {
+                val newRows = rows.filter { dao.findById(it.id) == null }
+                val requiredPhotos = newRows.mapNotNull { it.photoId }.toSet()
+                for (id in requiredPhotos) {
+                    require(photos.fileFor(id) == null) { "Photo ID already exists locally" }
                 }
+                for (id in requiredPhotos) {
+                    val source = staged[id] ?: error("Missing photo")
+                    val target = photos.newPhotoFile(id)
+                    installed.add(id)
+                    require(source.copyTo(target, overwrite = false).length() == source.length()) { "Photo copy failed" }
+                    // Validate the installed copy, not only the staging source.
+                    require(target.length() == source.length()) { "Installed photo length mismatch" }
+                    if (version == 2) {
+                        val expected = checksums?.getString(id) ?: error("Missing photo checksum")
+                        require(sha256(target) == expected) { "Installed photo checksum mismatch" }
+                    }
+                }
+                val inserted = dao.insertIfAbsent(newRows)
+                val insertedIds = newRows.filterIndexed { index, _ -> inserted[index] != -1L }
+                    .mapNotNull { it.photoId }.toSet()
+                for (id in installed) if (id !in insertedIds) photos.delete(id)
+                ImportResult(inserted.count { it != -1L }, rows.size - inserted.count { it != -1L })
             }
-            val inserted = dao.insertIfAbsent(newRows)
-            val insertedIds = newRows.filterIndexed { index, _ -> inserted[index] != -1L }
-                .mapNotNull { it.photoId }.toSet()
-            for (id in installed) if (id !in insertedIds) photos.delete(id)
-            ImportResult(inserted.count { it != -1L }, rows.size - inserted.count { it != -1L })
         } catch (error: Exception) {
             for (id in installed) photos.delete(id)
             throw error
