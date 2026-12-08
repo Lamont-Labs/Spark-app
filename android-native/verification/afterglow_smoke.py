@@ -16,8 +16,19 @@ def adb(*args):
 
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/spark-window.xml")
-    return tuple(ET.fromstring(adb("exec-out", "cat", "/sdcard/spark-window.xml")).iter("node"))
+    path = "/sdcard/spark-window.xml"
+    for _ in range(4):
+        adb("shell", "rm", "-f", path)
+        subprocess.run(["adb", "shell", "uiautomator", "dump", path], capture_output=True, timeout=30)
+        try:
+            xml = subprocess.run(["adb", "exec-out", "cat", path], capture_output=True, timeout=10).stdout
+            hierarchy = tuple(ET.fromstring(xml).iter("node"))
+            if hierarchy:
+                return hierarchy
+        except ET.ParseError:
+            pass
+        time.sleep(0.4)
+    return ()
 
 
 def snapshot(name):
@@ -61,6 +72,7 @@ def start():
 def restart():
     adb("shell", "am", "force-stop", PACKAGE)
     start()
+    locate("Write a reflection")
 
 
 def enter_text(text, append=False):
@@ -96,6 +108,7 @@ if __name__ == "__main__":
     snapshot("05-saved")
     restart()
     press("Affirm")
+    locate("Affirmations")
     press("Saved")
     locate("Remove saved affirmation")
     press("Today")
