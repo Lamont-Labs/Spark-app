@@ -11,8 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
@@ -26,9 +25,14 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
@@ -46,6 +50,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +69,7 @@ import com.lamontlabs.spark.media.PrivatePhotoStore
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReflectionEditor(
     kind: String,
@@ -138,104 +144,118 @@ fun ReflectionEditor(
     val date = reflection?.let { runCatching { LocalDate.parse(it.reflectionDate) }.getOrNull() } ?: LocalDate.now()
     val prompt = if (reflection == null) PromptLibrary.daily(kind, date) else reflection.promptId?.let(PromptLibrary::byId)
     val label = if (kind == "GRATITUDE") "Gratitude" else "Daily Win"
-    Column(
-        modifier = Modifier.fillMaxSize().sparkBackdrop().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = requestBack, enabled = !saving && !importing) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Go back")
+    Box(Modifier.fillMaxSize().sparkBackdrop().safeDrawingPadding().imePadding(),
+        contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = requestBack, enabled = !saving && !importing) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Go back")
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
+                    style = MaterialTheme.typography.labelLarge, color = SparkPalette.MutedBlue)
             }
-            Spacer(Modifier.width(8.dp))
-            Text(date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
-                style = MaterialTheme.typography.labelLarge, color = SparkPalette.MutedBlue)
-        }
-        HorizontalDivider(color = SparkPalette.Hairline.copy(alpha = 0.45f))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = SparkPalette.Apricot)
-        Text(if (reflection != null) "Edit reflection" else prompt?.text
-            ?: if (kind == "GRATITUDE") "What are you grateful for today?" else "What did you accomplish today?",
-            Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = SparkPalette.Ice)
-        if (reflection != null && prompt != null) {
-            Text(prompt.text, style = MaterialTheme.typography.bodyMedium, color = SparkPalette.MutedBlue)
-        }
-        OutlinedTextField(
-            value = body,
-            onValueChange = { body = it; error = null },
-            label = { Text("Your reflection") },
-            minLines = 5,
-            textStyle = MaterialTheme.typography.bodyLarge,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !saving && !importing
-        )
-        Text("Mood (optional)", style = MaterialTheme.typography.labelLarge)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("Calm", "Happy", "Proud", "Hopeful", "Tough").forEach { option ->
-                FilterChip(
-                    selected = mood == option,
-                    onClick = { mood = if (mood == option) null else option },
-                    label = { Text(option) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = SparkPalette.Cyan, selectedLabelColor = SparkPalette.Void, labelColor = SparkPalette.MutedBlue),
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = SparkPalette.Apricot)
+                Text(if (reflection != null) "Edit reflection" else prompt?.text
+                    ?: if (kind == "GRATITUDE") "What are you grateful for today?" else "What did you accomplish today?",
+                    Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = SparkPalette.Ice)
+                if (reflection != null && prompt != null) {
+                    Text(prompt.text, style = MaterialTheme.typography.bodyMedium, color = SparkPalette.MutedBlue)
+                }
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it; error = null },
+                    label = { Text("Your reflection") },
+                    minLines = 4,
+                    maxLines = 12,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = SparkPalette.NightCard,
+                        unfocusedContainerColor = SparkPalette.NightCard
+                    ),
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = !saving && !importing
                 )
-            }
-        }
-        OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !saving && !importing) {
-            Text(if (importing) "Attaching photo…" else if (selectedPhoto == null) "Attach a photo (optional)" else "Replace attached photo")
-        }
-        if (selectedPhoto != null) {
-            Text("Photo attached", style = MaterialTheme.typography.bodySmall, color = SparkPalette.Cyan)
-            OutlinedButton(onClick = {
-                removeDraft(selectedPhoto)
-                selectedPhoto = null
-            }, enabled = !saving && !importing) {
-                Text("Remove photo")
-            }
-        }
-        if (error != null) {
-            Text(error!!, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
-        }
-        Button(
-            onClick = {
-                if (body.isBlank() && selectedPhoto == null) {
-                    error = "Write a reflection or attach a photo before saving."
-                } else if (!saving) {
-                    saving = true
-                    scope.launch {
-                        try {
-                            if (reflection == null) {
-                                repository.create(kind, body, date, mood = mood, photoId = selectedPhoto, promptId = prompt?.id)
-                                onSaved()
-                            } else if (repository.update(reflection, body, mood, selectedPhoto)) {
-                                onSaved()
-                            } else {
-                                error = "This reflection changed while you were editing. Reopen it to see the latest version."
-                            }
-                        } catch (exception: CancellationException) {
-                            throw exception
-                        } catch (exception: Exception) {
-                            error = "Could not save. Your text is still here. Try again."
-                        } finally {
-                            saving = false
-                        }
+                Text("Mood (optional)", style = MaterialTheme.typography.labelLarge)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Calm", "Happy", "Proud", "Hopeful", "Tough").forEach { option ->
+                        FilterChip(
+                            selected = mood == option,
+                            onClick = { mood = if (mood == option) null else option },
+                            label = { Text(option) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = SparkPalette.Cyan, selectedLabelColor = SparkPalette.Void, labelColor = SparkPalette.MutedBlue),
+                            enabled = !saving && !importing
+                        )
                     }
                 }
-            },
-            enabled = !saving && !importing,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) {
-            if (saving) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-                Text(if (reflection == null) "Save to journal" else "Save changes")
+                OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !saving && !importing,
+                    modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (importing) "Attaching photo…" else if (selectedPhoto == null) "Attach a photo (optional)" else "Replace attached photo")
+                }
+                if (selectedPhoto != null) {
+                    Text("Photo attached", style = MaterialTheme.typography.bodySmall, color = SparkPalette.Cyan)
+                    OutlinedButton(onClick = {
+                        removeDraft(selectedPhoto)
+                        selectedPhoto = null
+                    }, enabled = !saving && !importing) {
+                        Text("Remove photo")
+                    }
+                }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(14.dp), tint = SparkPalette.MutedBlue)
-            Text("Private on this device", style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (error != null) {
+                    Text(error!!, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+                }
+                Button(
+                    onClick = {
+                        if (body.isBlank() && selectedPhoto == null) {
+                            error = "Write a reflection or attach a photo before saving."
+                        } else if (!saving) {
+                            saving = true
+                            scope.launch {
+                                try {
+                                    if (reflection == null) {
+                                        repository.create(kind, body, date, mood = mood, photoId = selectedPhoto, promptId = prompt?.id)
+                                        onSaved()
+                                    } else if (repository.update(reflection, body, mood, selectedPhoto)) {
+                                        onSaved()
+                                    } else {
+                                        error = "This reflection changed while you were editing. Reopen it to see the latest version."
+                                    }
+                                } catch (exception: CancellationException) {
+                                    throw exception
+                                } catch (exception: Exception) {
+                                    error = "Could not save. Your text is still here. Try again."
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !saving && !importing,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+                ) {
+                    if (saving) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(if (reflection == null) "Save to journal" else "Save changes")
+                    }
+                }
+            }
         }
     }
 }
