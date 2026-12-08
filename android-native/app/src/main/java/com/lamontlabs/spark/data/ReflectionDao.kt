@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -30,4 +31,10 @@ interface ReflectionDao {
 
     @Query("DELETE FROM reflections WHERE id = :id")
     suspend fun deleteById(id: String): Int
+
+    @Update
+    suspend fun update(reflection: ReflectionEntity): Int
+
+    @Query("SELECT COUNT(*) FROM reflections WHERE photo_id = :photoId")
+    suspend fun countPhotoReferences(photoId: String): Int
 }

@@ -6,7 +6,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-PACKAGE = "com.lamontlabs.spark.preview.afterglow"
+PACKAGE = "com.lamontlabs.spark.preview.daily"
 OUTPUT = Path(__file__).resolve().parents[1] / "app/build/outputs/spark-screens"
 OUTPUT.mkdir(parents=True, exist_ok=True)
 
@@ -54,36 +54,85 @@ def press(label, scroll=False):
     tap_node(locate(label, scroll))
 
 
+def start():
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/com.lamontlabs.spark.MainActivity")
+
+
+def restart():
+    adb("shell", "am", "force-stop", PACKAGE)
+    start()
+
+
+def enter_text(text, append=False):
+    field = next(node for node in nodes() if node.get("class") == "android.widget.EditText")
+    tap_node(field)
+    if append:
+        adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+    adb("shell", "input", "text", text.replace(" ", "%s"))
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+
+
 if __name__ == "__main__":
     adb("shell", "pm", "clear", PACKAGE)
-    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/com.lamontlabs.spark.MainActivity")
-    time.sleep(2)
+    start()
+    locate("Skip introduction")
     snapshot("01-welcome")
-    press("Skip introduction", scroll=True)
-    locate("Affirm")
+    press("Skip introduction")
+    locate("Write a reflection")
     snapshot("02-today")
     press("Affirm")
-    locate("Next affirmation", scroll=True)
+    locate("Next affirmation")
     snapshot("03-affirmations")
     press("Next affirmation")
-    locate("Previous affirmation")
-    snapshot("04-next-card")
+    locate("Return to today’s card", scroll=True)
+    press("Save affirmation")
+    locate("Remove saved affirmation")
+    press("Explore")
+    press("Calm")
+    locate("I can put something down before I pick something up.")
+    snapshot("04-explore")
+    press("Saved")
+    locate("Remove saved affirmation")
+    snapshot("05-saved")
+    restart()
+    press("Affirm")
+    press("Saved")
+    locate("Remove saved affirmation")
+    press("Today")
+    press("Read affirmations", scroll=True)
+    locate("TODAY’S AFFIRMATION", scroll=True)
     press("Journal")
     locate("Your first page")
-    snapshot("05-journal")
-    press("Write a reflection", scroll=True)
-    field = next(node for node in nodes() if node.get("class") == "android.widget.EditText")
-    snapshot("06-editor")
-    tap_node(field)
+    snapshot("06-journal")
+    press("Write a reflection")
+    press("Write gratitude")
+    locate("Your reflection")
+    snapshot("07-editor")
     journal_text = "Evening light on the water"
-    adb("shell", "input", "text", journal_text.replace(" ", "%s"))
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    enter_text(journal_text)
     press("Save to journal", scroll=True)
     locate(journal_text, scroll=True)
-    adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/com.lamontlabs.spark.MainActivity")
+    press("Reflection options", scroll=True)
+    press("Edit reflection")
+    enter_text(" after dinner", append=True)
+    press("Save changes", scroll=True)
+    revised = journal_text + " after dinner"
+    locate(revised, scroll=True)
+    restart()
     press("Journal")
-    locate(journal_text, scroll=True)
+    locate(revised, scroll=True)
+    snapshot("08-saved-reflection")
     press("You")
-    snapshot("07-progress")
+    locate("Privacy & preferences")
+    snapshot("09-progress")
+    press("Privacy & preferences")
+    locate("Daily reminder", scroll=True)
+    snapshot("10-privacy")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    press("Journal")
+    press("Reflection options", scroll=True)
+    press("Delete reflection")
+    locate("Delete this reflection?")
+    press("Delete")
+    locate("Your first page", scroll=True)
     assert adb("shell", "pidof", PACKAGE).strip()

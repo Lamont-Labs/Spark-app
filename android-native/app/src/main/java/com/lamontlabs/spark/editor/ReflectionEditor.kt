@@ -20,6 +20,10 @@ import androidx.compose.ui.semantics.heading
 import java.time.format.DateTimeFormatter
 import com.lamontlabs.spark.design.sparkBackdrop
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lamontlabs.spark.data.ReflectionRepository
+import com.lamontlabs.spark.data.ReflectionEntity
 import com.lamontlabs.spark.design.SparkPalette
 import com.lamontlabs.spark.prompts.PromptLibrary
 import com.lamontlabs.spark.media.PrivatePhotoStore
@@ -64,59 +69,74 @@ fun ReflectionEditor(
     kind: String,
     repository: ReflectionRepository,
     onSaved: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    reflection: ReflectionEntity? = null
 ) {
     val context = LocalContext.current
-    val photoStore = androidx.compose.runtime.remember(context) { PrivatePhotoStore(context) }
-    var selectedPhoto by rememberSaveable(kind) { mutableStateOf<String?>(null) }
-    var body by rememberSaveable(kind) { mutableStateOf("") }
-    var mood by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    val photoStore = remember(context) { PrivatePhotoStore(context) }
+    val originalPhoto = reflection?.photoId
+    val originalBody = reflection?.body.orEmpty()
+    val originalMood = reflection?.mood
+    var selectedPhoto by rememberSaveable(kind, reflection?.id) { mutableStateOf(originalPhoto) }
+    var body by rememberSaveable(kind, reflection?.id) { mutableStateOf(originalBody) }
+    var mood by rememberSaveable(kind, reflection?.id) { mutableStateOf(originalMood) }
     var saving by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun removeDraft(photoId: String?) {
+        if (photoId != null && photoId != originalPhoto) {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                withContext(NonCancellable) { repository.discardDraftPhoto(photoId) }
+            }
+        }
+    }
     val requestBack: () -> Unit = {
-        if(!saving && !importing) {
-            if(body.isNotBlank() || mood != null || selectedPhoto != null) confirmDiscard = true
+        if (!saving && !importing) {
+            if (body != originalBody || mood != originalMood || selectedPhoto != originalPhoto) confirmDiscard = true
             else onCancel()
         }
     }
     BackHandler(onBack = requestBack)
-    if(confirmDiscard) AlertDialog(
+    if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false },
-        title = { Text("Discard this reflection?") },
-        text = { Text("It hasn’t been saved to your journal.") },
+        title = { Text(if (reflection == null) "Discard this reflection?" else "Discard your changes?") },
+        text = { Text(if (reflection == null) "This draft hasn’t been saved." else "Your journal will keep the saved version.") },
         confirmButton = { TextButton(onClick = {
-            selectedPhoto?.let { photoStore.delete(it) }
+            removeDraft(selectedPhoto)
             onCancel()
         }) { Text("Discard") } },
         dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep writing") } }
     )
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             importing = true
-            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            scope.launch {
+                var pendingPhoto: String? = null
                 try {
-                    val imported = photoStore.importPhoto(uri)
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        selectedPhoto?.let { photoStore.delete(it) }
-                        selectedPhoto = imported
-                        error = null
+                    withContext(Dispatchers.IO) {
+                        pendingPhoto = photoStore.importPhoto(uri)
                     }
+                    removeDraft(selectedPhoto)
+                    selectedPhoto = pendingPhoto
+                    pendingPhoto = null
+                    error = null
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        error = "Could not attach this photo. Choose a smaller image (15 MB maximum)."
-                    }
+                    error = "Could not attach this photo. Choose a smaller image (15 MB maximum)."
                 } finally {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.Main) { importing = false }
+                    pendingPhoto?.let { draft ->
+                        withContext(NonCancellable) { repository.discardDraftPhoto(draft) }
+                    }
+                    importing = false
                 }
             }
         }
     }
-    val prompt = PromptLibrary.daily(kind, LocalDate.now())
+    val date = reflection?.let { runCatching { LocalDate.parse(it.reflectionDate) }.getOrNull() } ?: LocalDate.now()
+    val prompt = if (reflection == null) PromptLibrary.daily(kind, date) else reflection.promptId?.let(PromptLibrary::byId)
     val label = if (kind == "GRATITUDE") "Gratitude" else "Daily Win"
     Column(
         modifier = Modifier.fillMaxSize().sparkBackdrop().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -127,13 +147,17 @@ fun ReflectionEditor(
                 Icon(Icons.Outlined.ArrowBack, contentDescription = "Go back")
             }
             Spacer(Modifier.width(8.dp))
-            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
+            Text(date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
                 style = MaterialTheme.typography.labelLarge, color = SparkPalette.MutedBlue)
         }
         HorizontalDivider(color = SparkPalette.Hairline.copy(alpha = 0.45f))
         Text(label, style = MaterialTheme.typography.labelLarge, color = SparkPalette.Apricot)
-        Text(prompt?.text ?: if (kind == "GRATITUDE") "What are you grateful for today?" else "What did you accomplish today?",
+        Text(if (reflection != null) "Edit reflection" else prompt?.text
+            ?: if (kind == "GRATITUDE") "What are you grateful for today?" else "What did you accomplish today?",
             Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge, color = SparkPalette.Ice)
+        if (reflection != null && prompt != null) {
+            Text(prompt.text, style = MaterialTheme.typography.bodyMedium, color = SparkPalette.MutedBlue)
+        }
         OutlinedTextField(
             value = body,
             onValueChange = { body = it; error = null },
@@ -164,7 +188,10 @@ fun ReflectionEditor(
         }
         if (selectedPhoto != null) {
             Text("Photo attached", style = MaterialTheme.typography.bodySmall, color = SparkPalette.Cyan)
-            OutlinedButton(onClick = { selectedPhoto?.let { photoStore.delete(it) }; selectedPhoto = null }, enabled = !saving && !importing) {
+            OutlinedButton(onClick = {
+                removeDraft(selectedPhoto)
+                selectedPhoto = null
+            }, enabled = !saving && !importing) {
                 Text("Remove photo")
             }
         }
@@ -179,8 +206,14 @@ fun ReflectionEditor(
                     saving = true
                     scope.launch {
                         try {
-                            repository.create(kind, body, LocalDate.now(), mood = mood, photoId = selectedPhoto, promptId = prompt?.id)
-                            onSaved()
+                            if (reflection == null) {
+                                repository.create(kind, body, date, mood = mood, photoId = selectedPhoto, promptId = prompt?.id)
+                                onSaved()
+                            } else if (repository.update(reflection, body, mood, selectedPhoto)) {
+                                onSaved()
+                            } else {
+                                error = "This reflection changed while you were editing. Reopen it to see the latest version."
+                            }
                         } catch (exception: CancellationException) {
                             throw exception
                         } catch (exception: Exception) {
@@ -193,7 +226,13 @@ fun ReflectionEditor(
             },
             enabled = !saving && !importing,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) { if (saving) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save to journal") }
+        ) {
+            if (saving) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            } else {
+                Text(if (reflection == null) "Save to journal" else "Save changes")
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(14.dp), tint = SparkPalette.MutedBlue)
             Text("Private on this device", style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)

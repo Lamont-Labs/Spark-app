@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.lamontlabs.spark.data.ReflectionRepository
 import com.lamontlabs.spark.data.SparkDatabase
+import com.lamontlabs.spark.media.PrivatePhotoStore
 import com.lamontlabs.spark.design.SparkTheme
 import com.lamontlabs.spark.navigation.SparkNavigation
 import com.lamontlabs.spark.editor.ReflectionEditor
@@ -43,7 +44,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
-        val repository = ReflectionRepository(SparkDatabase.get(applicationContext).reflectionDao())
+        val repository = ReflectionRepository(
+            SparkDatabase.get(applicationContext).reflectionDao(),
+            PrivatePhotoStore(applicationContext)
+        )
         setContent {
             SparkTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {

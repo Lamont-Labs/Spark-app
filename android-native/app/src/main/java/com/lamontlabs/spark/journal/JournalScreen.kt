@@ -12,9 +12,22 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -61,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -68,12 +82,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lamontlabs.spark.data.ReflectionRepository
+import com.lamontlabs.spark.data.ReflectionEntity
 import com.lamontlabs.spark.media.PrivatePhotoStore
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
-fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifier, onWrite: (() -> Unit)? = null) {
+fun JournalScreen(
+    repository: ReflectionRepository,
+    modifier: Modifier = Modifier,
+    onWrite: (() -> Unit)? = null,
+    onEdit: ((ReflectionEntity) -> Unit)? = null
+) {
     val context = LocalContext.current
     val photoStore = remember(context) { PrivatePhotoStore(context) }
     val stream = remember(repository) { repository.observeAll() }
@@ -87,9 +109,44 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
     val grouped = remember(matching) { matching.groupBy { it.reflectionDate }.toSortedMap(compareByDescending { it }) }
     var expandedDate by rememberSaveable { mutableStateOf<String?>(null) }
     val activeDate = if(search.isNotBlank()) null else expandedDate ?: grouped.keys.firstOrNull()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var pendingDelete by remember { mutableStateOf<ReflectionEntity?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    pendingDelete?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { if (!deleting) pendingDelete = null },
+            title = { Text("Delete this reflection?") },
+            text = { Text("This permanently removes the entry from your journal on this device.") },
+            confirmButton = {
+                TextButton(enabled = !deleting, onClick = {
+                    deleting = true
+                    scope.launch {
+                        val message = try {
+                            if (repository.delete(entry)) "Reflection deleted."
+                            else "This reflection has changed. Open it again before deleting."
+                        } catch (exception: CancellationException) {
+                            throw exception
+                        } catch (exception: Exception) {
+                            "Couldn’t delete the reflection. Please try again."
+                        } finally {
+                            deleting = false
+                            pendingDelete = null
+                        }
+                        snackbar.showSnackbar(message)
+                    }
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(enabled = !deleting, onClick = { pendingDelete = null }) { Text("Keep reflection") }
+            }
+        )
+    }
+    Box(modifier.fillMaxSize().sparkBackdrop(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
     LazyColumn(
-        modifier = modifier.fillMaxSize().sparkBackdrop(),
-        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 40.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 28.dp, bottom = if (onWrite != null) 96.dp else 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
@@ -128,9 +185,6 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                         Text("Your first page", style = MaterialTheme.typography.headlineMedium, color = SparkPalette.Ice)
                         Text("What’s one thing you’d like to remember about today?",
                             style = MaterialTheme.typography.bodyLarge, color = SparkPalette.MutedBlue)
-                        if (onWrite != null) Button(onClick = onWrite, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Write a reflection")
-                        }
                     }
                 }
             }
@@ -166,7 +220,7 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                 SparkGlassSurface(modifier = Modifier.fillMaxWidth(), accent = accent) {
                     Column(modifier = Modifier.padding(21.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 if (gratitude) Icons.Filled.FavoriteBorder else Icons.Filled.StarOutline,
                                 contentDescription = null, tint = accent
@@ -174,7 +228,10 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                             Spacer(Modifier.width(10.dp))
                             Text(if (gratitude) "GRATITUDE" else "DAILY WIN",
                                 style = MaterialTheme.typography.labelMedium, color = accent,
-                                fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+                                fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+                                modifier = Modifier.weight(1f))
+                            ReflectionActions(onEdit = onEdit?.let { edit -> { edit(reflection) } },
+                                onDelete = { pendingDelete = reflection })
                         }
                         if (reflection.body.isNotBlank()) {
                             Text(reflection.body, style = MaterialTheme.typography.bodyLarge,
@@ -206,6 +263,52 @@ fun JournalScreen(repository: ReflectionRepository, modifier: Modifier = Modifie
                 }
             }
             }
+        }
+    }
+    if (onWrite != null) {
+        ExtendedFloatingActionButton(
+            text = { Text("Write") },
+            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+            onClick = onWrite,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp).semantics {
+                contentDescription = "Write a reflection"
+            }
+        )
+    }
+    SnackbarHost(
+        hostState = snackbar,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (onWrite != null) 86.dp else 0.dp)
+    )
+    }
+    }
+}
+
+@Composable
+private fun ReflectionActions(onEdit: (() -> Unit)?, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = "Reflection options")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onEdit != null) {
+                DropdownMenuItem(
+                    text = { Text("Edit reflection") },
+                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        onEdit()
+                    }
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Delete reflection") },
+                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onDelete()
+                }
+            )
         }
     }
 }

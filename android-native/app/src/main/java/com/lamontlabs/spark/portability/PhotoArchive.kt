@@ -3,7 +3,9 @@ package com.lamontlabs.spark.portability
 import android.content.Context
 import com.lamontlabs.spark.data.ReflectionDao
 import com.lamontlabs.spark.data.ReflectionEntity
+import com.lamontlabs.spark.data.journalPhotoAccess
 import com.lamontlabs.spark.media.PrivatePhotoStore
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -27,7 +29,7 @@ class PhotoArchive(private val context: Context, private val dao: ReflectionDao)
 
     private fun sha256(file: File): String = file.inputStream().use { ArchiveIntegrity.sha256(it) }
 
-    suspend fun exportTo(output: OutputStream) {
+    suspend fun exportTo(output: OutputStream) = journalPhotoAccess.withLock {
         val rows = dao.snapshotAll()
         require(rows.size <= 10_000) { "Too many reflections" }
         val manifest = JSONArray()
@@ -70,7 +72,7 @@ class PhotoArchive(private val context: Context, private val dao: ReflectionDao)
         }
     }
 
-    suspend fun importFrom(input: InputStream): ImportResult {
+    suspend fun importFrom(input: InputStream): ImportResult = journalPhotoAccess.withLock {
         val staging = File(context.cacheDir, "spark-restore-${UUID.randomUUID()}")
         require(staging.mkdirs()) { "Unable to create temporary restore directory" }
         val staged = LinkedHashMap<String, File>()
@@ -211,7 +213,7 @@ class PhotoArchive(private val context: Context, private val dao: ReflectionDao)
             val insertedIds = newRows.filterIndexed { index, _ -> inserted[index] != -1L }
                 .mapNotNull { it.photoId }.toSet()
             for (id in installed) if (id !in insertedIds) photos.delete(id)
-            return ImportResult(inserted.count { it != -1L }, rows.size - inserted.count { it != -1L })
+            ImportResult(inserted.count { it != -1L }, rows.size - inserted.count { it != -1L })
         } catch (error: Exception) {
             for (id in installed) photos.delete(id)
             throw error

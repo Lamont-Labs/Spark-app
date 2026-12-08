@@ -4,7 +4,7 @@
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
-        android:label="Spark Afterglow"
+        android:label="Spark Daily"
         android:supportsRtl="true"
         android:icon="@mipmap/ic_spark"
         android:theme="@style/SparkLaunch">

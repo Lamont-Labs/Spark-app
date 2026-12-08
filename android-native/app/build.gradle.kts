@@ -10,11 +10,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.lamontlabs.spark.preview.afterglow"
+        applicationId = "com.lamontlabs.spark.preview.daily"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
-        versionName = "3.0.0-afterglow.49"
+        versionCode = 50
+        versionName = "3.1.0-daily.50"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

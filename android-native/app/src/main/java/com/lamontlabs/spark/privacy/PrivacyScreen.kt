@@ -1,54 +1,39 @@
 package com.lamontlabs.spark.privacy
 
 import android.Manifest
-import com.lamontlabs.spark.design.SparkHeading
-import com.lamontlabs.spark.design.sparkBackdrop
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import com.lamontlabs.spark.reminders.ReminderScheduler
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import com.lamontlabs.spark.data.SparkDatabase
-import com.lamontlabs.spark.portability.ReflectionBackup
-import com.lamontlabs.spark.portability.PhotoArchive
-import com.lamontlabs.spark.portability.readBackup
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.lamontlabs.spark.design.SparkPalette
-import com.lamontlabs.spark.design.SparkGlassSurface
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.lamontlabs.spark.data.SparkDatabase
+import com.lamontlabs.spark.design.SparkHeading
+import com.lamontlabs.spark.design.SparkLabel
+import com.lamontlabs.spark.design.sparkBackdrop
+import com.lamontlabs.spark.portability.PhotoArchive
+import com.lamontlabs.spark.portability.ReflectionBackup
+import com.lamontlabs.spark.portability.readBackup
+import com.lamontlabs.spark.reminders.ReminderScheduler
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,15 +42,25 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
     val remindersEnabled by preferences.remindersEnabled.collectAsState(initial = false)
     val reminderHour by preferences.reminderHour.collectAsState(initial = 19)
     val scope = rememberCoroutineScope()
-    val contextForReminders = LocalContext.current
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scope.launch {
-            preferences.setRemindersEnabled(true)
-            ReminderScheduler.configure(contextForReminders, true, reminderHour)
+    val context = LocalContext.current
+    var notificationDenied by rememberSaveable { mutableStateOf(false) }
+    fun setReminder(enabled: Boolean) {
+        scope.launch {
+            preferences.setRemindersEnabled(enabled)
+            ReminderScheduler.configure(context, enabled, reminderHour)
         }
     }
-
-    val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationDenied = !granted
+        if (granted) setReminder(true)
+    }
+    val openNotificationSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            notificationDenied = !granted
+            if (granted) setReminder(true)
+        }
+    }
     val backup = remember(context) { ReflectionBackup(SparkDatabase.get(context).reflectionDao()) }
     val photoArchive = remember(context) { PhotoArchive(context, SparkDatabase.get(context).reflectionDao()) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -80,7 +75,7 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
                     context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(text) }
                         ?: error("Unable to open destination")
                 }
-                message = "Text reflections exported. Photos are NOT included; the file is unencrypted."
+                message = "Text reflections exported to an unencrypted JSON file. Photos stay in Spark."
             } catch (exception: Exception) { message = "Export failed: ${exception.message}" }
             finally { busy = false }
         }
@@ -94,7 +89,7 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
                         ?: error("Unable to open backup")
                     backup.importJson(text)
                 }
-                message = "Imported ${result.imported} reflections; skipped ${result.skippedExisting} existing entries."
+                message = "Imported ${result.imported} reflections. Skipped ${result.skippedExisting} existing entries."
             } catch (exception: Exception) { message = "Import failed: ${exception.message}" }
             finally { busy = false }
         }
@@ -107,7 +102,7 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
                     context.contentResolver.openOutputStream(uri)?.use { photoArchive.exportTo(it) }
                         ?: error("Unable to open destination")
                 }
-                message = "Photo archive exported. ZIP is unencrypted; store it privately."
+                message = "Your complete backup is ready. Keep the unencrypted ZIP somewhere private."
             } catch (exception: Exception) { message = "Photo export failed: ${exception.message}" }
             finally { busy = false }
         }
@@ -120,104 +115,101 @@ fun PrivacyScreen(preferences: PrivacyPreferences, modifier: Modifier = Modifier
                     context.contentResolver.openInputStream(uri)?.use { photoArchive.importFrom(it) }
                         ?: error("Unable to open archive")
                 }
-                message = "Restored ${result.imported} reflections with photos; skipped ${result.skippedExisting} existing entries."
+                message = "Restored ${result.imported} reflections with photos. Skipped ${result.skippedExisting} existing entries."
             } catch (exception: Exception) { message = "Photo restore failed: ${exception.message}" }
             finally { busy = false }
         }
     }
-    Column(
-        modifier = modifier.fillMaxSize().sparkBackdrop().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        SparkHeading("YOUR JOURNAL", "Privacy & preferences", "Your reflections are stored privately on this device.")
-        SparkGlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("YOUR MOMENTS", style = MaterialTheme.typography.labelSmall,
-                    color = SparkPalette.Cyan)
-        androidx.compose.foundation.layout.Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Remember past moments", style = MaterialTheme.typography.titleMedium)
-                Text("Show an older reflection on Today. Off by default.", style = MaterialTheme.typography.bodySmall)
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.fillMaxSize().sparkBackdrop(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 620.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SparkHeading("YOUR JOURNAL", "Privacy & preferences", "Your reflections stay on this device.")
+            SparkLabel("DAILY PRACTICE")
+            SettingSwitch("Remember past moments", "Show an older reflection on Today.", enabled) { next ->
+                scope.launch { preferences.setResurfacingEnabled(next) }
             }
-            Switch(modifier = Modifier.semantics { contentDescription = "Remember past moments" }, checked = enabled, onCheckedChange = { next -> scope.launch { preferences.setResurfacingEnabled(next) } })
-        }
-        Text("No account or cloud sync is required. This setting stays on your device.", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        SparkGlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("GENTLE REMINDERS", style = MaterialTheme.typography.labelSmall,
-                    color = SparkPalette.Cyan)
-        Row(modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Daily reminder", style = MaterialTheme.typography.titleMedium,
-                    color = SparkPalette.Ice)
-                Text(if (remindersEnabled) "On · a gentle nudge" else "Off · entirely optional",
-                    style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
-            }
-            Switch(modifier = Modifier.semantics { contentDescription = "Daily reminder" }, checked = remindersEnabled, onCheckedChange = { next ->
-                if (next && Build.VERSION.SDK_INT >= 33) {
+            HorizontalDivider(color = colors.outlineVariant)
+            SettingSwitch("Daily reminder", "Receive a private notification around your preferred time.", remindersEnabled) { next ->
+                notificationDenied = false
+                if (next && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else scope.launch {
-                    preferences.setRemindersEnabled(next)
-                    ReminderScheduler.configure(context, next, reminderHour)
-                }
-            })
-        }
-        Text("Choose a preferred time. Reminders stay local, never include journal text, and may arrive around that time.",
-            style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
-        FlowRow(modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(9 to "Morning", 14 to "Afternoon", 19 to "Evening").forEach { (hour, label) ->
-                FilterChip(selected = reminderHour == hour, onClick = {
-                    scope.launch {
-                        preferences.setReminderHour(hour)
-                        if (remindersEnabled) ReminderScheduler.configure(context, true, hour)
+                } else setReminder(next)
+            }
+            if (notificationDenied) {
+                Text("Enable notifications in Android settings to receive reminders.", style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.primary)
+                OutlinedButton(onClick = {
+                    openNotificationSettings.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Open notification settings") }
+            }
+            if (remindersEnabled) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(9 to "Morning", 14 to "Afternoon", 19 to "Evening").forEach { (hour, label) ->
+                        FilterChip(selected = reminderHour == hour, onClick = {
+                            scope.launch {
+                                preferences.setReminderHour(hour)
+                                ReminderScheduler.configure(context, true, hour)
+                            }
+                        }, modifier = Modifier.heightIn(min = 48.dp), label = { Text(label) })
                     }
-                }, label = { Text(label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SparkPalette.Cyan,
-                        selectedLabelColor = SparkPalette.Void,
-                        labelColor = SparkPalette.MutedBlue
-                    ))
+                }
+                Text("Notifications only carry a reminder to reflect.", style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant)
             }
-        }
+            HorizontalDivider(color = colors.outlineVariant)
+            SparkLabel("BACKUP & RESTORE")
+            Text("Complete backup", style = MaterialTheme.typography.headlineSmall)
+            Text("Save your reflections and photos in one unencrypted ZIP. Store it somewhere private. Restoring adds missing entries and keeps existing ones.",
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(onClick = { photoExportPicker.launch("spark-complete-backup.zip") }, enabled = !busy,
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Export ZIP") }
+                OutlinedButton(onClick = { photoImportPicker.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = !busy,
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore ZIP") }
             }
-        }
-        SparkGlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("BACKUP & RESTORE", style = MaterialTheme.typography.labelSmall,
-                    color = SparkPalette.Cyan)
-        Text("Complete backup · ZIP", style = MaterialTheme.typography.titleMedium, color = SparkPalette.Ice)
-        Text("Includes your reflections and photos. The ZIP is not encrypted; store it somewhere private. Restoring never overwrites matching entries.", style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { photoExportPicker.launch("spark-complete-backup.zip") }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Export ZIP") }
-            OutlinedButton(onClick = { photoImportPicker.launch(arrayOf("application/zip", "application/octet-stream")) }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Restore ZIP") }
-        }
-        HorizontalDivider(color = SparkPalette.Hairline.copy(alpha = 0.4f))
-        OutlinedButton(onClick = { showLegacyBackup = !showLegacyBackup }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (showLegacyBackup) "Hide text-only backup" else "Show text-only backup (legacy)")
-        }
-        if (showLegacyBackup) {
-            Text("Text-only backup · JSON", style = MaterialTheme.typography.titleMedium, color = SparkPalette.Ice)
-            Text("Unencrypted journal text only; photos are excluded. Export refuses photo-only entries. Import never overwrites matching IDs.", style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { exportPicker.launch("spark-reflections.json") }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Export JSON") }
-                OutlinedButton(onClick = { importPicker.launch(arrayOf("application/json", "text/plain")) }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Import JSON") }
+            if (busy) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Processing backup…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium)
             }
-        }
+            message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium, color = colors.primary) }
+            HorizontalDivider(color = colors.outlineVariant)
+            TextButton(onClick = { showLegacyBackup = !showLegacyBackup }, modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp)) {
+                Text(if (showLegacyBackup) "Hide text-only backup" else "Show text-only backup (JSON)")
             }
+            if (showLegacyBackup) {
+                Text("JSON stores unencrypted journal text only. Use ZIP for reflections that contain only photos. Import keeps existing entries.",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Button(onClick = { exportPicker.launch("spark-reflections.json") }, enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Export JSON") }
+                    OutlinedButton(onClick = { importPicker.launch(arrayOf("application/json", "text/plain")) }, enabled = !busy,
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Import JSON") }
+                }
+            }
+            Text("Keep a backup before uninstalling Spark or clearing its storage.", style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
         }
-        message?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall) }
-        Text("Uninstalling Spark may erase locally stored reflections. Keep backups somewhere you control.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun SettingSwitch(label: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange)
+        .heightIn(min = 56.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

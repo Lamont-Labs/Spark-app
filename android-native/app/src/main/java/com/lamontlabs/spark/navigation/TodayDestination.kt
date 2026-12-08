@@ -2,34 +2,51 @@ package com.lamontlabs.spark.navigation
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lamontlabs.spark.affirm.dailyAffirmation
-import com.lamontlabs.spark.data.ReflectionEntity
+import com.lamontlabs.spark.affirm.dailyCard
 import com.lamontlabs.spark.data.ReflectionRepository
+import com.lamontlabs.spark.design.SparkBurst
 import com.lamontlabs.spark.design.SparkLandscape
 import com.lamontlabs.spark.design.SparkPalette
 import com.lamontlabs.spark.design.sparkBackdrop
@@ -39,7 +56,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val ReflectionTop = Color(0xFF483043)
+private val ReflectionBottom = Color(0xFF30242F)
+private val PaperTop = Color(0xFFFFF1DD)
+private val PaperBottom = Color(0xFFF2DAC3)
 private val PrintInk = Color(0xFF392332)
+private val PrintCaption = Color(0xFF66414B)
 
 @Composable
 internal fun TodayDestination(
@@ -53,101 +75,193 @@ internal fun TodayDestination(
 ) {
     val today = LocalDate.now()
     val flow = remember(repository, today) { repository.observeByDate(today) }
-    val entries by flow.collectAsState(initial = null as List<ReflectionEntity>?)
+    val entries by flow.collectAsState(initial = null)
     val winFirst = focus == "WINS"
     val primaryKind = if (winFirst) "WIN" else "GRATITUDE"
-    val prompt = if (focus == "CONFIDENCE") "What did you make room for?"
-        else PromptLibrary.daily(primaryKind, today)?.text ?: "What would you like to remember?"
-    val date = today.format(DateTimeFormatter.ofPattern("EEEE\nMMMM d", Locale.getDefault()))
+    val alternateKind = if (winFirst) "GRATITUDE" else "WIN"
+    val prompt = PromptLibrary.daily(primaryKind, today)?.text ?: "What would you like to remember?"
+    val affirmation = dailyCard(today)
+    val date = today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))
 
     Box(modifier.fillMaxSize().sparkBackdrop(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier.widthIn(max = 610.dp).fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                Row(
-                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            item(key = "masthead") {
+                TodayMasthead(date)
+            }
+            item(key = "prompt") {
+                ReflectionPrompt(
+                    label = if (winFirst) "DAILY WIN PROMPT" else "GRATITUDE PROMPT",
+                    prompt = prompt,
+                    onWrite = { onEdit(primaryKind) }
+                )
+            }
+            item(key = "daily-affirmation") {
+                AffirmationPreview(affirmation.words, affirmation.art, onAffirm)
+            }
+            item(key = "more-practice") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = SparkPalette.NightCard,
+                    border = BorderStroke(1.dp, SparkPalette.Hairline.copy(alpha = 0.50f))
                 ) {
-                    Icon(Icons.Outlined.WbSunny, null, Modifier.size(27.dp), tint = SparkPalette.Apricot)
-                    Text("Spark", Modifier.weight(1f), color = SparkPalette.Ice,
-                        style = MaterialTheme.typography.headlineLarge)
-                    Text(date, color = SparkPalette.MutedBlue, textAlign = TextAlign.End,
-                        style = MaterialTheme.typography.bodySmall, lineHeight = 17.sp)
-                }
-            }
-            item { DayPrint(dailyAffirmation(today), today.dayOfYear, onAffirm) }
-            item {
-                Text("Your practice", Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall, color = SparkPalette.Ice)
-            }
-            item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SparkPalette.NightCard)) {
-                    PracticeLink(if (winFirst) "Record a win" else "Write a reflection", prompt,
-                        Icons.Outlined.Edit) { onEdit(primaryKind) }
-                    HorizontalDivider(Modifier.padding(start = 66.dp, end = 16.dp),
-                        color = SparkPalette.Hairline.copy(alpha = 0.4f))
-                    PracticeLink(if (winFirst) "Practice gratitude" else "Record a win", null,
-                        if (winFirst) Icons.Outlined.FavoriteBorder else Icons.Outlined.AutoAwesome
-                    ) { onEdit(if (winFirst) "GRATITUDE" else "WIN") }
-                }
-            }
-            entries?.let { saved ->
-                item {
-                    val count = when (saved.size) {
-                        0 -> "No entries today"
-                        1 -> "1 entry today"
-                        else -> "${saved.size} entries today"
-                    }
-                    Surface(
-                        onClick = onJournal, shape = RoundedCornerShape(16.dp), color = Color.Transparent,
-                        border = BorderStroke(1.dp, SparkPalette.Hairline.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(Icons.Outlined.MenuBook, null, Modifier.size(21.dp), tint = SparkPalette.MutedBlue)
-                            Column(Modifier.weight(1f)) {
-                                Text("Open journal", color = SparkPalette.Ice, style = MaterialTheme.typography.titleMedium)
-                                Text(count, color = SparkPalette.MutedBlue, style = MaterialTheme.typography.bodySmall)
-                            }
-                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(19.dp), tint = SparkPalette.MutedBlue)
-                        }
+                    Column {
+                        PracticeLink(
+                            title = if (winFirst) "Practice gratitude" else "Record a win",
+                            icon = if (winFirst) Icons.Outlined.FavoriteBorder else Icons.Outlined.StarOutline,
+                            onOpen = { onEdit(alternateKind) }
+                        )
+                        HorizontalDivider(
+                            Modifier.padding(start = 58.dp, end = 16.dp),
+                            color = SparkPalette.Hairline.copy(alpha = 0.32f)
+                        )
+                        PracticeLink(
+                            title = "Open journal",
+                            icon = Icons.Outlined.MenuBook,
+                            detail = entries?.let { saved ->
+                                when (saved.size) {
+                                    0 -> "No entries today"
+                                    1 -> "1 entry today"
+                                    else -> "${saved.size} entries today"
+                                }
+                            },
+                            onOpen = onJournal
+                        )
                     }
                 }
             }
-            if (resurfacingEnabled) item { ResurfacingCard(repository) }
+            if (resurfacingEnabled) {
+                item(key = "past-moment") { ResurfacingCard(repository) }
+            }
         }
     }
 }
 
 @Composable
-private fun DayPrint(affirmation: String, phase: Int, onOpen: () -> Unit) {
-    val paper = Color(0xFFFFE9C9)
-    Surface(
-        onClick = onOpen, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        color = paper, contentColor = PrintInk
+private fun TodayMasthead(date: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            SparkLandscape(Modifier.fillMaxWidth().aspectRatio(2.18f), phase)
-            Column(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(paper, Color(0xFFF7C9A8))))
-                    .padding(horizontal = 22.dp, vertical = 19.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(date, style = MaterialTheme.typography.bodyMedium, color = SparkPalette.Apricot)
+            Text(
+                "Today",
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.displayMedium,
+                color = SparkPalette.Ice
+            )
+        }
+        Surface(
+            shape = CircleShape,
+            color = SparkPalette.NightCard,
+            border = BorderStroke(1.dp, SparkPalette.Hairline.copy(alpha = 0.44f))
+        ) {
+            SparkBurst(Modifier.size(52.dp))
+        }
+    }
+}
+
+@Composable
+private fun ReflectionPrompt(label: String, prompt: String, onWrite: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = ReflectionBottom,
+        border = BorderStroke(1.dp, SparkPalette.Apricot.copy(alpha = 0.26f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(ReflectionTop, ReflectionBottom)))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    label,
+                    color = SparkPalette.Apricot,
+                    style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.6.sp
+                )
+                Text(
+                    prompt,
+                    modifier = Modifier.semantics { heading() },
+                    color = SparkPalette.Ice,
+                    style = MaterialTheme.typography.headlineMedium,
+                    lineHeight = 31.sp
+                )
+            }
+            Button(
+                onClick = onWrite,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Text("DAILY AFFIRMATION", color = Color(0xFF61414A), fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.6.sp, style = MaterialTheme.typography.labelSmall)
-                Text(affirmation, Modifier.semantics { heading() }, color = PrintInk,
-                    style = MaterialTheme.typography.headlineLarge)
-                Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Explore affirmations", Modifier.weight(1f), color = PrintInk,
-                        style = MaterialTheme.typography.labelLarge)
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(20.dp), tint = PrintInk)
+                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    "Write a reflection",
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AffirmationPreview(words: String, art: Int, onOpen: () -> Unit) {
+    Surface(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = PaperTop,
+        contentColor = PrintInk
+    ) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(PaperTop, PaperBottom)))
+                .padding(14.dp)
+        ) {
+            val showInlineArt = maxWidth >= 290.dp && LocalDensity.current.fontScale < 1.5f
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "DAILY AFFIRMATION",
+                        color = PrintCaption,
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.1.sp
+                    )
+                    Text(
+                        words,
+                        color = PrintInk,
+                        style = MaterialTheme.typography.headlineSmall,
+                        lineHeight = 26.sp
+                    )
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Read affirmations", color = PrintInk, style = MaterialTheme.typography.labelMedium)
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = PrintInk
+                        )
+                    }
+                }
+                if (showInlineArt) {
+                    SparkLandscape(Modifier.size(width = 84.dp, height = 112.dp).clip(RoundedCornerShape(11.dp)), art)
                 }
             }
         }
@@ -155,23 +269,26 @@ private fun DayPrint(affirmation: String, phase: Int, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun PracticeLink(title: String, detail: String?, icon: ImageVector, onOpen: () -> Unit) {
+private fun PracticeLink(title: String, icon: ImageVector, detail: String? = null, onOpen: () -> Unit) {
     Surface(onClick = onOpen, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(40.dp).background(SparkPalette.Apricot.copy(alpha = 0.10f), CircleShape),
+                Modifier.size(32.dp).background(SparkPalette.Apricot.copy(alpha = 0.10f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, Modifier.size(19.dp), tint = SparkPalette.Apricot)
+                Icon(icon, null, Modifier.size(17.dp), tint = SparkPalette.Apricot)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = SparkPalette.Ice, style = MaterialTheme.typography.titleMedium)
-                if (detail != null) Text(detail, color = SparkPalette.MutedBlue, style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = SparkPalette.Ice)
+                if (detail != null) {
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = SparkPalette.MutedBlue)
+                }
             }
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp), tint = SparkPalette.MutedBlue)
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(17.dp), tint = SparkPalette.MutedBlue)
         }
     }
 }

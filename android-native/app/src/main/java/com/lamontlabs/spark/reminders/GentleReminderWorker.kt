@@ -2,6 +2,8 @@ package com.lamontlabs.spark.reminders
 
 import android.Manifest
 import android.app.NotificationChannel
+import android.app.PendingIntent
+import android.content.Intent
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -10,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.lamontlabs.spark.MainActivity
 import com.lamontlabs.spark.privacy.PrivacyPreferences
 import kotlinx.coroutines.flow.first
 
@@ -28,10 +31,20 @@ class GentleReminderWorker(context: Context, params: WorkerParameters) : Corouti
                 NotificationChannel(channel, "Gentle reminders", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
+        val openSpark = PendingIntent.getActivity(
+            applicationContext, 1701,
+            Intent(applicationContext, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
         val notification = NotificationCompat.Builder(applicationContext, channel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("A moment for yourself")
             .setContentText("Notice something good whenever you're ready.")
+            .setContentIntent(openSpark)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()

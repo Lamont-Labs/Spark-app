@@ -1,6 +1,15 @@
 package com.lamontlabs.spark.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -33,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.lamontlabs.spark.affirm.AffirmScreen
+import com.lamontlabs.spark.data.ReflectionEntity
 import com.lamontlabs.spark.data.ReflectionRepository
 import com.lamontlabs.spark.design.SparkPalette
 import com.lamontlabs.spark.design.sparkBackdrop
@@ -56,7 +66,11 @@ fun SparkNavigation(repository: ReflectionRepository) {
     val focus by onboarding.focus.collectAsState(initial = "EVERYTHING")
     var privacyOpen by rememberSaveable { mutableStateOf(false) }
     var editingKind by rememberSaveable { mutableStateOf<String?>(null) }
-    var savedNotice by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var chooseReflection by rememberSaveable { mutableStateOf(false) }
+    var requestDaily by rememberSaveable { mutableStateOf(false) }
+    var notice by rememberSaveable { mutableStateOf<String?>(null) }
+    val viewStates = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     var selected by rememberSaveable { mutableStateOf(Destination.TODAY.name) }
     val destination = Destination.entries.firstOrNull { it.name == selected } ?: Destination.TODAY
@@ -68,18 +82,64 @@ fun SparkNavigation(repository: ReflectionRepository) {
         }
         return
     }
-    if (editingKind != null) {
-        ReflectionEditor(kind = editingKind!!, repository = repository,
-            onSaved = { editingKind = null; savedNotice = true }, onCancel = { editingKind = null })
+    val id = editingId
+    val newKind = editingKind
+    if (id != null || newKind != null) {
+        var reflection by remember(id) { mutableStateOf<ReflectionEntity?>(null) }
+        LaunchedEffect(id) {
+            if (id != null) {
+                val loaded = repository.findById(id)
+                if (loaded == null) {
+                    editingId = null
+                    notice = "This reflection is no longer in your journal."
+                } else {
+                    reflection = loaded
+                }
+            }
+        }
+        val closeEditor = { editingId = null; editingKind = null }
+        val kind = reflection?.kind ?: newKind
+        if (kind == null) {
+            BackHandler(onBack = closeEditor)
+            Box(Modifier.fillMaxSize().sparkBackdrop(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            ReflectionEditor(
+                kind = kind,
+                repository = repository,
+                onSaved = {
+                    closeEditor()
+                    notice = if (id == null) "Reflection saved." else "Reflection updated."
+                },
+                onCancel = closeEditor,
+                reflection = reflection
+            )
+        }
         return
     }
-    LaunchedEffect(savedNotice) {
-        if (savedNotice) {
-            snackbar.showSnackbar("Reflection saved on this device.")
-            savedNotice = false
+    LaunchedEffect(notice) {
+        notice?.let {
+            snackbar.showSnackbar(it)
+            notice = null
         }
     }
-    val viewStates = rememberSaveableStateHolder()
+    BackHandler(enabled = destination != Destination.TODAY) { selected = Destination.TODAY.name }
+    if (chooseReflection) {
+        AlertDialog(
+            onDismissRequest = { chooseReflection = false },
+            title = { Text("New reflection") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { chooseReflection = false; editingKind = "GRATITUDE" },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Write gratitude") }
+                    OutlinedButton(onClick = { chooseReflection = false; editingKind = "WIN" },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Record a win") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { chooseReflection = false }) { Text("Cancel") } }
+        )
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -137,9 +197,12 @@ fun SparkNavigation(repository: ReflectionRepository) {
         ) { active ->
             viewStates.SaveableStateProvider(active.name) { when (active) {
                 Destination.TODAY -> TodayDestination(repository, resurfacingEnabled, focus, Modifier,
-                    onEdit = { editingKind = it }, onAffirm = { selected = Destination.AFFIRM.name }, onJournal = { selected = Destination.JOURNAL.name })
-                Destination.JOURNAL -> JournalScreen(repository, Modifier, onWrite = { editingKind = "GRATITUDE" })
-                Destination.AFFIRM -> AffirmScreen(Modifier)
+                    onEdit = { editingKind = it },
+                    onAffirm = { requestDaily = true; selected = Destination.AFFIRM.name },
+                    onJournal = { selected = Destination.JOURNAL.name })
+                Destination.JOURNAL -> JournalScreen(repository, Modifier,
+                    onWrite = { chooseReflection = true }, onEdit = { editingId = it.id })
+                Destination.AFFIRM -> AffirmScreen(Modifier, requestDaily, onDailyOpened = { requestDaily = false })
                 Destination.YOU -> ProgressScreen(repository, onPrivacy = { privacyOpen = true })
             } }
         }

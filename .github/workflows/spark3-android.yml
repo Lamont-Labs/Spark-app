@@ -53,7 +53,7 @@ jobs:
           test -s "$APK"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           SIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.lamontlabs.spark.preview.afterglow'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.lamontlabs.spark.preview.daily'"
           if "$AAPT" dump permissions "$APK" | grep -F "android.permission.INTERNET"; then
             echo "Unexpected INTERNET permission in offline Spark build" >&2
             exit 1
@@ -65,15 +65,15 @@ jobs:
         shell: bash
         run: |
           cd android-native/app/build/outputs/apk/debug
-          cp app-debug.apk Spark-Afterglow.apk
-          sha256sum Spark-Afterglow.apk > SHA256SUMS.txt
+          cp app-debug.apk Spark-Daily.apk
+          sha256sum Spark-Daily.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish installable test APK
         uses: actions/upload-artifact@v4
         with:
-          name: spark-afterglow-apk
+          name: spark-daily-apk
           path: |
-            android-native/app/build/outputs/apk/debug/Spark-Afterglow.apk
+            android-native/app/build/outputs/apk/debug/Spark-Daily.apk
             android-native/app/build/outputs/apk/debug/SHA256SUMS.txt
           retention-days: 30
           if-no-files-found: error
